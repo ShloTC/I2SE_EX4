@@ -11,13 +11,10 @@ class VideoFileSource:
         self._capture = cv2.VideoCapture(str(path))
         self._index = 0
         self._closed = False
-
         if not self._capture.isOpened():
             self._capture.release()
             raise OSError(f"Could not open video: {path}")
-
         self.fps = self._capture.get(cv2.CAP_PROP_FPS)
-
         if not math.isfinite(self.fps) or self.fps <= 0:
             self._capture.release()
             raise ValueError("Video has an invalid frame rate")
@@ -25,18 +22,10 @@ class VideoFileSource:
     def read(self) -> Frame | None:
         if self._closed:
             raise RuntimeError("Video source is closed")
-
         success, image = self._capture.read()
-
         if not success or image is None:
             return None
-
-        frame = Frame(
-            image=image,
-            index=self._index,
-            timestamp=self._index / self.fps,
-        )
-
+        frame = Frame(image, self._index, self._index / self.fps)
         self._index += 1
         return frame
 
@@ -50,3 +39,4 @@ class VideoFileSource:
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.close()
+

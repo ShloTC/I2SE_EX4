@@ -1,0 +1,51 @@
+Mono path[0] = 'C:/Users/Shlomo/Documents/DonkeySim/DonkeySimWin/donkey_sim_Data/Managed'
+Mono config path = 'C:/Users/Shlomo/Documents/DonkeySim/DonkeySimWin/MonoBleedingEdge/etc'
+Initialize engine version: 2020.3.49f1 (18249dd5551b)
+[Subsystems] Discovering subsystems at path C:/Users/Shlomo/Documents/DonkeySim/DonkeySimWin/donkey_sim_Data/UnitySubsystems
+GfxDevice: creating device client; threaded=1
+Direct3D:
+    Version:  Direct3D 11.0 [level 11.1]
+    Renderer: Intel(R) Arc(TM) 130T GPU (8GB) (ID=0x7d51)
+    Vendor:   
+    VRAM:     8971 MB
+    Driver:   32.0.101.9150
+Begin MonoManager ReloadAssembly
+- Completed reload, in  0.051 seconds
+<RI> Initializing input.
+<RI> Input initialized.
+<RI> Initialized touch support.
+UnloadTime: 0.857600 ms
+SDSandbox Server starting.
+Server Listening on: 0.0.0.0:9091
+Waiting for a connection...
+SDSandbox Server starting.
+Server Listening on: 0.0.0.0:9092
+Waiting for a connection...
+Setting up 7 worker threads for Enlighten.
+  Thread -> id: 8370 -> priority: 1 
+  Thread -> id: 7550 -> priority: 1 
+  Thread -> id: 83ac -> priority: 1 
+  Thread -> id: 65b4 -> priority: 1 
+  Thread -> id: 8814 -> priority: 1 
+  Thread -> id: 37e8 -> priority: 1 
+  Thread -> id: 33cc -> priority: 1 
+Waiting for a connection...
+client connected.
+generated_track
+loaded scene
+Unloading 8 Unused Serialized files (Serialized files now loaded: 0)
+UnloadTime: 5.307000 ms
+JustOne removing instance.MainThDisp
+JustOne removing instance.SandboxServer
+loading: racePi2
+JustOne removing instance.SandboxPrivateAPIServer
+Added timer
+car loaded.
+
+Unloading 34 unused Assets to reduce memory usage. Loaded Objects now: 5299.
+Total: 27.443700 ms (FindLiveObjects: 0.178800 ms CreateObjectMapping: 0.084300 ms MarkObjects: 0.871800 ms  DeleteObjects: 26.308500 ms)
+
+Collision with Challenge
+Collision with Challenge
+Collision with Challenge
+Collision with Challenge

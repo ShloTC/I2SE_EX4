@@ -6,13 +6,18 @@ build-backend = "setuptools.build_meta"
 name = "rc-autonomous-racer"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = [
-    "numpy",
-    "opencv-python"
-]
+dependencies = ["numpy", "opencv-python"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+sim = ["gym-donkeycar @ git+https://github.com/tawnkramer/gym-donkeycar.git@a1f4ca6961e17a6929c1f2e883358a1edafb479d", "gymnasium>=0.29"]
+
+[project.scripts]
+racer = "racer.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+

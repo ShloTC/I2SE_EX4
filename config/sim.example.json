@@ -1,0 +1,17 @@
+{
+  "vision": {
+    "algorithm": "yellow_divider",
+    "hsv_ranges": [[[15, 70, 100], [40, 255, 255]]],
+    "top": 0.57,
+    "bottom": 0.90,
+    "target_offset_top": 0.17,
+    "target_offset_bottom": 0.44
+  },
+  "control": {
+    "max_throttle": 0.25,
+    "position_gain": 1.6,
+    "heading_gain": 1.2,
+    "turn_slowdown": 0.75
+  }
+}
+
