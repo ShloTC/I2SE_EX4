@@ -40,6 +40,9 @@ class CarConfig:
     frame_timeout: float = 0.5
     # Frames without a lane to drive through before stopping. 0 stops at once.
     lane_hold_frames: int = 0
+    # Byte for backing up when a corner is too tight, on the far side of stop.
+    # None never reverses. Test it with the wheels off the ground first.
+    throttle_reverse: int | None = None
     safety_confirmed: bool = False
 
     def __post_init__(self):
@@ -49,6 +52,10 @@ class CarConfig:
                 raise ValueError("Car control values must be bytes")
         if type(self.lane_hold_frames) is not int or not 0 <= self.lane_hold_frames <= 10:
             raise ValueError("Lane hold must be 0 to 10 frames")
+        if self.throttle_reverse is not None:
+            step = self.throttle_reverse - self.throttle_stop if type(self.throttle_reverse) is int else 0
+            if not 0 < abs(step) <= 30 or (step > 0) == (self.throttle_forward > self.throttle_stop):
+                raise ValueError("Reverse must be a gentle byte on the other side of stop")
         if self.throttle_start is not None:
             low, high = sorted((self.throttle_stop, self.throttle_forward))
             if (type(self.throttle_start) is not int or not low <= self.throttle_start <= high
@@ -76,6 +83,10 @@ def packet_for(command: ControlCommand, config: CarConfig) -> bytes:
     if command.throttle > 0 and config.throttle_start is not None:
         start = config.throttle_start
     throttle = round(start + command.throttle * (config.throttle_forward - start))
+    if command.reverse:
+        if config.throttle_reverse is None:
+            raise ValueError("Reverse is not set up for this car")
+        throttle = config.throttle_reverse
     # Fixed header and checksum layout from the course's car example.
     packet = bytearray.fromhex("ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99")
     packet[9], packet[10] = steering, throttle
@@ -91,6 +102,7 @@ class WifiCar:
             raise PermissionError("Physical car requires --arm and verified safety settings")
         self.config = config
         self.lane_hold_frames = config.lane_hold_frames
+        self.can_reverse = config.throttle_reverse is not None
         self.fps = 25.0  # about what the car delivers; used to label recordings
         self._condition = threading.Condition()
         self._stop_event = threading.Event()

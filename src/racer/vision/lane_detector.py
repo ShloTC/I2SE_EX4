@@ -24,6 +24,9 @@ class VisionConfig:
     algorithm: str = "bands"
     # dark_dashes only: how much darker than the mat a dash must be (0-255).
     dark_contrast: int = 35
+    # dark_dashes only: the mat around the dashes must be at least this bright.
+    # Rejects shoes and furniture on a darker floor. 0 turns the check off.
+    min_surface: int = 0
 
     def __post_init__(self):
         if not 0 <= self.top < self.bottom < 1 or self.bands < 3:
@@ -40,6 +43,8 @@ class VisionConfig:
             raise ValueError("Adaptive saturation margin must be an integer from 0 to 255")
         if self.algorithm not in ("bands", "yellow_divider", "dark_dashes"):
             raise ValueError("Unknown lane detection algorithm")
+        if type(self.min_surface) is not int or not 0 <= self.min_surface <= 200:
+            raise ValueError("Minimum surface brightness must be 0 to 200")
         if type(self.dark_contrast) is not int or not 1 <= self.dark_contrast <= 254:
             raise ValueError("Dark contrast must be an integer from 1 to 254")
         for low, high in self.hsv_ranges:

@@ -34,6 +34,19 @@ Changes since then, not yet tried on the car:
 - Speed targets raised to 4.2 on straights and 3.8 in bends.
 - `scripts/present.sh` warns when the laptop battery is low.
 
+## Hill map
+
+Seven short runs on a sloped mat with blue lines, the longest 18 seconds. The
+dashes were found without changes. The runs that ended on the mat ended where a
+corner was tighter than the car can turn. In run `20261227-175751-abcbb3` the car left the mat and
+followed shoes on the floor. `min_surface` now rejects marks on a dark floor.
+`config/hill.json` with `config/car.hill.json` backs up when it loses the lane
+in a hard turn. Reversing is untested on the car: run `scripts/test_reverse.py`
+with the wheels off the ground first.
+
+In the model, softer steering on straights and predicting the steering delay did
+not reduce weaving.
+
 ## Car
 
 | Item | Finding |

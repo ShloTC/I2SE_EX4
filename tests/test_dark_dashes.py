@@ -102,3 +102,12 @@ def test_two_dashes_are_enough_only_while_following():
     assert detector.detect(Frame(image, 2, 0)).valid
     detector.detect(Frame(mat(lambda z: 1.2), 3, 0))
     assert not detector.detect(Frame(image, 40, 0)).valid
+
+
+def test_dashes_on_a_dark_floor_are_ignored():
+    dark = (mat() * 0.5).astype(np.uint8)
+    for brightness, found in ((0, True), (90, False)):
+        config = VisionConfig(algorithm="dark_dashes", min_surface=brightness)
+        assert LaneDetector(config).detect(Frame(dark, 0, 0)).valid is found
+    config = VisionConfig(algorithm="dark_dashes", min_surface=90)
+    assert LaneDetector(config).detect(Frame(mat(), 0, 0)).valid

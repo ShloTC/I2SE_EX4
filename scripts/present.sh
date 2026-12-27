@@ -10,6 +10,8 @@
 #                                      settings of the fastest lap (16.9 s)
 #   RACE_CONFIG=config/white_mat.steady.json scripts/present.sh
 #                                      the same speed, with more room in right bends
+#   RACE_CONFIG=config/hill.json CAR_SETTINGS=config/car.hill.json scripts/present.sh
+#                                      backs up when a corner is too tight
 cd "$(dirname "$0")/.." || exit 1
 SSID=${CAR_SSID:-WL_FPV_CAR_99122235}
 CONNECTION=${CAR_CONNECTION:-rc-car}
@@ -27,7 +29,7 @@ charge=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
 
 # Replays runs/drives/best if you have linked one, otherwise the latest run.
 replay=${REPLAY:-$(ls -d runs/drives/best/original.mp4 runs/drives/2*/original.mp4 2>/dev/null | { read -r first; last=$first; while read -r x; do last=$x; done; [[ $first == *best* ]] && echo "$first" || echo "$last"; })}
-args=(serve --serve-mode car --arm --config "${RACE_CONFIG:-config/white_mat.json}" --car-config config/car.white_mat.json
+args=(serve --serve-mode car --arm --config "${RACE_CONFIG:-config/white_mat.json}" --car-config "${CAR_SETTINGS:-config/car.white_mat.json}"
       --seconds "$RUN_SECONDS" --output runs/drives --port "$PORT")
 [[ -f $replay ]] && args+=(--replay "$replay")
 

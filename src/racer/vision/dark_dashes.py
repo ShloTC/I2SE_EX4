@@ -65,6 +65,18 @@ def find_dashes(image, config):
     return dashes, (w, h)
 
 
+def surface_brightness(image, points, width):
+    """Median brightness around the nearest dashes."""
+    scale = image.shape[1] / width
+    patches = []
+    for x, y in points[:4]:
+        top, left = max(0, int((y - 14) * scale)), max(0, int((x - 30) * scale))
+        patch = image[top:int((y + 15) * scale):4, left:int((x + 31) * scale):4]
+        if patch.size:
+            patches.append(np.median(patch @ (0.114, 0.587, 0.299)))
+    return float(np.median(patches)) if patches else 0.0
+
+
 def distance_to_path(points, path):
     """Distance from each floor point to a line of floor points."""
     start, step = path[:-1], np.diff(path, axis=0)
@@ -134,6 +146,8 @@ def detect_dark_dashes(image, config, previous=None):
     if len(chain) < 2:
         return LaneEstimate([], 0.0, False)
     points = [dashes[i] for i in chain]
+    if config.min_surface and surface_brightness(image, points, w) < config.min_surface:
+        return LaneEstimate([], 0.0, False)
     # Straight floor lines stay straight in the image, so extend the nearest
     # link to the bottom row. This keeps the near point steady between dashes.
     (x0, y0), (x1, y1) = points[:2]
