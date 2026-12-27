@@ -1,4 +1,5 @@
 import argparse
+import csv
 import os
 import threading
 import uuid
@@ -18,6 +19,16 @@ from racer.web.server import RunManager, make_server
 
 def output_path(base):
     return Path(base) / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
+
+
+def recorded_seconds(path):
+    """Length of a recorded run from the log beside it, or None without one."""
+    try:
+        with (Path(path).resolve().parent / "commands.csv").open(newline="", encoding="utf-8") as handle:
+            times = [float(row["time"]) for row in csv.DictReader(handle)]
+        return round(times[-1] - times[0], 1) or None
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
 
 
 def make_run(args, mode):
@@ -74,7 +85,9 @@ def main(argv=None):
                 replay_args = argparse.Namespace(**{**vars(args), "video": args.replay, "recorded_run": True, "realtime": True,
                                                     "seconds": None, "output": str(Path(args.output) / "replays")})
                 replay = make_run(replay_args, "video")
-            manager = RunManager(run, replay)
+            manager = RunManager(run, replay, limit=args.seconds,
+                                 replay_limit=recorded_seconds(args.replay) if args.replay else None,
+                                 car_host=CarConfig.load(args.car_config).host if mode == "car" else None)
             server = make_server((args.host, args.port), os.environ.get("RACER_WEB_TOKEN", ""), manager)
             print(f"Web UI: http://{args.host}:{args.port} (token required)", flush=True)
             try:

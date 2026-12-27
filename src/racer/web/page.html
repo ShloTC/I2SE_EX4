@@ -2,74 +2,245 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Amazing Race</title>
 <style>
-:root{--bg:#0d1014;--panel:#171c22;--line:#2a323b;--text:#eef2f5;--dim:#93a0ad;--go:#ffd400;--stop:#e5383b;--ok:#4cd08a}
+/* Colours come from the track: white mat, black dashes, turquoise finish line. Red is only for stopping. */
+:root{--mat:#e6eaea;--paper:#fff;--ink:#12181a;--soft:#4b575b;--line:#a9b3b5;--finish:#006d75;--wash:#cfe9ea;--warn:#ffd23f;--stop:#c4001d;--gap:16px}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-h1{font-size:20px;margin:0;font-weight:700}
-#state{padding:3px 10px;border-radius:4px;background:var(--line);font-weight:600;font-size:14px}
-#state.running{background:var(--ok);color:#05180d}#state.fault{background:var(--stop)}
-.spacer{flex:1}
-button,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 16px}
-button{cursor:pointer;font-weight:600}button:disabled{opacity:.4;cursor:default}
-button:focus-visible,input:focus-visible{outline:3px solid var(--go);outline-offset:2px}
-#start{background:var(--go);color:#1a1600;border-color:var(--go)}#stop{background:var(--stop);border-color:var(--stop);color:#fff}
-main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:16px 20px}
-#view{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9;align-self:start}
-#view img{width:100%;height:100%;object-fit:contain;display:block}
-#empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--dim);padding:24px}
-#badge{position:absolute;top:12px;right:12px;background:var(--go);color:#1a1600;font-weight:700;padding:4px 10px;border-radius:4px}
 [hidden]{display:none!important}
-aside{display:grid;gap:12px;align-content:start}
-section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
-h2{font-size:14px;margin:0 0 6px;color:var(--dim);font-weight:600}
-#clock{font-size:46px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
-.row{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
-#laps{margin:6px 0 0;padding:0;list-style:none;max-height:110px;overflow:auto}
-canvas{width:100%;display:block}
-#message{padding:0 20px 16px;color:var(--dim);min-height:40px}
-@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}aside{grid-template-columns:1fr 1fr}}
-@media(max-width:460px){aside{grid-template-columns:1fr}}
+body{margin:0;background:var(--mat);color:var(--ink);font:18px/1.35 "Noto Sans","Liberation Sans",system-ui,sans-serif;min-height:100vh;min-height:100dvh}
+h1,h2,p,dl,dd,ol{margin:0;padding:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;font-weight:700;border-radius:6px;border:2px solid var(--ink);background:var(--paper);padding:8px 14px;touch-action:manipulation}
+button:disabled{color:var(--soft);border-color:var(--line);background:transparent;cursor:default}
+:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+
+/* What is happening, and what to do about it */
+#banner{display:flex;align-items:center;gap:12px 32px;padding:12px 24px;background:var(--paper);border-bottom:2px solid var(--ink);min-height:96px}
+#say{flex:1;min-width:0}
+#title{font-size:34px;line-height:1.15;font-weight:800}
+#guide{font-size:19px;max-width:78ch}
+#banner.drive{background:var(--finish);color:#fff}
+#banner.done{background:var(--ink);color:#fff}
+#banner.warn{background:var(--warn)}
+#banner.lost{background:var(--stop);color:#fff}
+#health{display:flex;gap:20px;font-size:15px}
+#health dt{opacity:.85}
+#health dd{font-size:19px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+#health .bad{background:var(--warn);color:var(--ink);outline:2px solid var(--ink);outline-offset:4px;border-radius:2px}
+#access{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#access input{border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);padding:6px 10px;width:20em;max-width:100%}
+
+main{display:grid;gap:var(--gap);padding:var(--gap) 24px;grid-template-columns:minmax(0,calc((100vh - 232px)*16/9)) minmax(370px,1fr);grid-template-rows:auto auto 1fr;grid-template-areas:"view side" "strip side" ". side"}
+#view{grid-area:view;position:relative;aspect-ratio:16/9;background:var(--ink);color:#fff;border-radius:6px;overflow:hidden}
+#view img{width:100%;height:100%;object-fit:contain;display:block}
+#empty{position:absolute;inset:0;display:grid;align-content:center;gap:14px;padding:5%;font-size:22px}
+#empty h2{font-size:46px;line-height:1.1}
+#empty ol{padding-left:1.3em;display:grid;gap:8px;max-width:34em}
+#badge{position:absolute;left:0;bottom:0;background:var(--warn);color:var(--ink);font-weight:800;font-size:20px;padding:6px 14px;border-radius:0 6px 0 0}
+
+/* The run drawn as the track: black dashes, a turquoise line for every lap */
+#strip{grid-area:strip;position:relative;height:58px;background:var(--paper);border-radius:6px;overflow:hidden}
+#strip::before{content:"";position:absolute;left:0;right:0;bottom:6px;height:6px;background:repeating-linear-gradient(90deg,var(--line) 0 22px,transparent 22px 38px)}
+#done{position:absolute;left:0;bottom:6px;height:6px;width:0;background:repeating-linear-gradient(90deg,var(--ink) 0 22px,transparent 22px 38px)}
+#laps{list-style:none}
+#laps li{position:absolute;top:0;height:100%;border-right:6px solid var(--finish);padding:5px 10px;overflow:hidden;white-space:nowrap;font-variant-numeric:tabular-nums}
+#laps li.best{background:var(--wash);background-clip:padding-box;font-weight:700;height:42px}
+#hint{position:absolute;left:12px;top:6px;color:var(--soft)}
+
+#side{grid-area:side;display:flex;flex-direction:column;gap:var(--gap)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:0 16px;border-top:2px solid var(--ink);padding-top:8px}
+dt{color:var(--soft)}
+#health dt{color:inherit}
+.big dd{font-size:92px;line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big small{font-size:30px;letter-spacing:0;font-weight:700}
+.trio dd{font-size:32px;line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lap{width:100%;font-size:17px}
+#wheel .row{display:flex;justify-content:space-between}
+#wheel strong{font-variant-numeric:tabular-nums}
+#bar{position:relative;height:20px;margin-top:4px;background:var(--paper);border-radius:3px;overflow:hidden}
+#bar::after{content:"";position:absolute;left:calc(50% - 1px);top:0;width:2px;height:100%;background:var(--ink)}
+#turn{position:absolute;left:50%;top:0;width:50%;height:100%;background:var(--ink);transform-origin:0 0;transform:scaleX(0)}
+#controls{margin-top:auto;display:grid;grid-template-columns:3fr 2fr;gap:12px}
+#stop{grid-column:1/-1;min-height:92px;background:var(--stop);border-color:var(--stop);color:#fff;font-size:42px;line-height:1.05}
+#start,#replay{min-height:56px}
+#start:not(:disabled){background:var(--ink);color:#fff}
+#start{font-size:21px}
+#keys{grid-column:1/-1;font-size:16px;color:var(--soft)}
+#keys.off{background:var(--warn);color:var(--ink);font-weight:700;padding:2px 8px}
+.stale #preview,.stale .big,.stale .trio,.stale #wheel,.stale #strip,.stale #health{opacity:.35}
+
+@media(max-height:820px) and (min-width:861px){
+ #banner{min-height:84px;padding-block:8px}#title{font-size:30px}#guide{font-size:18px}
+ main{--gap:12px;grid-template-columns:minmax(0,calc((100vh - 206px)*16/9)) minmax(370px,1fr)}
+ .big dd{font-size:76px}#stop{min-height:80px}#empty{font-size:19px}#empty h2{font-size:38px}}
+@media(max-height:690px) and (min-width:861px){.big dd{font-size:60px}.trio dd{font-size:26px}#stop{min-height:66px;font-size:34px}#start,#replay{min-height:46px}main{--gap:9px}}
+@media(max-width:860px){
+ #banner{flex-direction:column;align-items:stretch;padding:10px 14px}#title{font-size:26px}#guide{font-size:17px}
+ #health{justify-content:space-between;gap:12px;font-size:13px}#health dd{font-size:15px}
+ main{--gap:12px;padding:12px 14px 0;grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"view" "strip" "side"}
+ #view.blank{aspect-ratio:auto}#view.blank #empty{position:static;font-size:17px}#empty h2{font-size:28px}
+ .big dd{font-size:64px}.trio dd{font-size:25px}#badge{font-size:15px}
+ #laps li{padding-inline:5px;font-size:15px}
+ main{padding-bottom:190px}
+ #controls{position:fixed;left:0;right:0;bottom:0;background:var(--mat);padding:8px 14px 10px;gap:8px}#stop{min-height:68px;font-size:32px}#keys{font-size:14px}}
+@media(pointer:coarse){#keys:not(.off){display:none}}
 </style></head><body>
-<header><h1>The Amazing Race</h1><span id="state">Ready</span><span class="spacer"></span>
-<input id="token" type="password" autocomplete="off" placeholder="Access token" aria-label="Access token">
-<button id="start">Start driving</button><button id="replay" hidden>Replay a run</button><button id="lap">Mark lap</button><button id="stop">Stop</button></header>
-<main><div id="view"><img id="preview" alt="Car camera with the detected lane" hidden><div id="empty">The camera appears here when a run starts.</div><span id="badge" hidden>REPLAY</span></div>
-<aside><section><h2>Run time</h2><div id="clock">0.0</div><div class="row"><span>Laps</span><strong id="count">0</strong></div><div class="row"><span>This lap</span><span id="current">0.0 s</span></div><ul id="laps"></ul></section>
-<section><h2>Steering and throttle</h2><canvas id="gauge" width="560" height="260"></canvas></section>
-<section><h2>Floor ahead</h2><canvas id="map" width="560" height="420"></canvas></section></aside></main>
-<div id="message" role="status">Press Start driving, or Space to stop at any time.</div>
+<header id="banner">
+ <div id="say"><div role="status"><h1 id="title">Opening the page</h1><p id="guide">Asking the laptop program for its state.</p></div>
+  <form id="access" hidden><input id="token" type="password" autocomplete="off" aria-label="Access token" placeholder="Access token"><button>Use this token</button></form></div>
+ <dl id="health"><div id="h-link"><dt>Car Wi-Fi</dt><dd id="link">–</dd></div><div id="h-fps"><dt>Frames processed</dt><dd id="fps">–</dd></div><div id="h-bat"><dt>Laptop battery</dt><dd id="battery">–</dd></div></dl>
+</header>
+<main>
+ <div id="view" class="blank"><img id="preview" alt="Car camera with the detected lane drawn on it" hidden>
+  <div id="empty"><h2 id="empty-title">The Amazing Race</h2>
+   <ol id="steps"><li>Put the car on the black dashes, pointing along the track.</li><li>Stand beside it with one hand ready to catch it.</li><li>Press Start driving. The car waits for steady video, then sets off by itself.</li></ol>
+   <p id="wait" hidden></p></div>
+  <span id="badge" hidden></span></div>
+ <div id="strip"><span id="hint">Laps appear here as the run goes on</span><div id="done"></div><ol id="laps" aria-label="Laps"></ol></div>
+ <div id="side">
+  <dl class="big"><div><dt id="clock-name">Time left</dt><dd><span id="clock">–</span><small> s</small></dd></div><div><dt>Laps</dt><dd id="count">0</dd></div></dl>
+  <dl class="trio"><div><dt id="a-name">This lap</dt><dd id="a">–</dd></div><div><dt id="b-name">Last lap</dt><dd id="b">–</dd></div><div><dt>Best lap</dt><dd id="best">–</dd></div></dl>
+  <button id="lap" disabled>Count a lap by hand (L key)</button>
+  <div id="wheel"><div class="row"><span>Steering: <strong id="steer">–</strong></span><span>Lane: <strong id="lane">–</strong></span></div><div id="bar"><div id="turn"></div></div></div>
+  <div id="controls"><button id="stop">Stop</button><button id="start" disabled>Start driving</button><button id="replay" hidden>Replay</button><p id="keys"></p></div>
+ </div>
+</main>
 <script>
 const $=id=>document.getElementById(id);
+// Write only what changed: it saves repaints and keeps screen readers quiet.
+const put=(id,text)=>{const e=$(id);if(e.textContent!==String(text))e.textContent=text};
 let hash=new URLSearchParams(location.hash.slice(1)).get('token');
 // Survive a page refresh, in this tab only.
 try{if(hash)sessionStorage.setItem('token',hash);else hash=sessionStorage.getItem('token')}catch{}
-if(hash){$('token').value=hash;$('token').hidden=true;history.replaceState(null,'',location.pathname)}
-let url,last={};
-const call=(path,method='GET')=>fetch(path,{method,cache:'no-store',headers:{Authorization:'Bearer '+$('token').value}});
-async function act(path){try{const r=await call(path,'POST');if(!r.ok)$('message').textContent=r.status===401?'Wrong access token.':r.status===409?'A run is already going.':'That did not work.'}catch{$('message').textContent='Lost contact with the laptop program.'}}
-$('start').onclick=()=>act('/start');$('replay').onclick=()=>act('/replay');$('stop').onclick=()=>act('/stop');$('lap').onclick=()=>act('/lap');
-addEventListener('keydown',e=>{if(e.target===$('token'))return;if(e.code==='Space'||e.code==='Escape'){e.preventDefault();act('/stop')}else if(e.key==='l')act('/lap')});
-function gauge(s){const c=$('gauge').getContext('2d'),a=(s.steering||0)*Math.PI/2;c.clearRect(0,0,560,260);
- c.save();c.translate(170,130);c.rotate(a);c.strokeStyle='#eef2f5';c.lineWidth=18;c.beginPath();c.arc(0,0,95,0,7);c.stroke();
- c.lineWidth=14;c.beginPath();c.moveTo(-90,0);c.lineTo(90,0);c.moveTo(0,0);c.lineTo(0,90);c.stroke();
- c.strokeStyle='#ffd400';c.lineWidth=20;c.beginPath();c.arc(0,0,95,-Math.PI/2-.14,-Math.PI/2+.14);c.stroke();c.restore();
- const t=Math.min(1,s.throttle||0);c.fillStyle='#2a323b';c.fillRect(360,30,56,200);c.fillStyle='#4cd08a';c.fillRect(360,230-200*t,56,200*t);
- c.fillStyle='#eef2f5';c.font='600 30px system-ui';c.fillText(Math.round(100*t)+'%',436,140);const st=Math.round(100*Math.abs(s.steering||0));
- c.font='24px system-ui';c.fillText(st<4?'straight':(s.steering<0?'left ':'right ')+st+'%',436,180)}
-function map(p){const c=$('map').getContext('2d'),X=x=>280+x*62,Y=z=>380-z*62;c.clearRect(0,0,560,420);
- c.strokeStyle='#2a323b';c.lineWidth=2;for(let r=1;r<6;r++){c.beginPath();c.arc(280,380,r*62,Math.PI,0);c.stroke()}
- if(p&&p.length>1){c.strokeStyle='#ffd400';c.lineWidth=8;c.lineJoin=c.lineCap='round';c.setLineDash([20,18]);c.beginPath();p.forEach(([x,z],i)=>i?c.lineTo(X(x),Y(z)):c.moveTo(X(x),Y(z)));c.stroke();c.setLineDash([])}
- c.fillStyle='#e5383b';c.fillRect(264,362,32,50);c.fillStyle='#0d1014';c.fillRect(269,370,22,12)}
-function show(s){last=s;const run=s.state==='running';$('state').className=s.state;
- $('state').textContent={running:s.mode==='replay'?'Replaying':'Driving',stopping:'Stopping',fault:'Stopped with a problem',stopped:'Ready'}[s.state]||s.state;
- $('start').disabled=$('replay').disabled=run||s.state==='stopping';$('lap').disabled=!run;$('replay').hidden=!s.replay;$('badge').hidden=s.mode!=='replay';
- $('clock').textContent=s.elapsed.toFixed(1);$('count').textContent=s.laps.length;$('current').textContent=s.lap_elapsed.toFixed(1)+' s';
- $('laps').replaceChildren(...s.laps.map((l,i)=>{const e=document.createElement('li');e.className='row';e.innerHTML=`<span>Lap ${i+1}</span><span>${l.toFixed(1)} s</span>`;return e}));
- gauge(s);map(s.path);
- $('message').textContent=s.error?({'lane lost':'The car stopped because it lost the lane. Put it back on the dashes and start again.'}[s.error]||'The run stopped: '+s.error+'. Check that the car is on and on its Wi-Fi, then start again.'):run?(s.frames?(s.valid?'Following the lane.':'Lane not visible.'):'Connecting to the camera…'):s.frames?'Run finished.':'Press Start driving, or Space to stop at any time.'}
-gauge({});map([]);
-(async function loop(){for(;;){let wait=400;if($('token').value){try{const r=await call('/status');if(r.status===401)$('message').textContent='Wrong access token.';else{const s=await r.json();show(s);if(s.state==='running')wait=90;
- if(s.frames){const p=await call('/preview');if(p.ok){const n=URL.createObjectURL(await p.blob());$('preview').src=n;$('preview').hidden=false;$('empty').hidden=true;if(url){const o=url;setTimeout(()=>URL.revokeObjectURL(o),500)}url=n}}}}catch{$('message').textContent='Lost contact with the laptop program.'}}
- await new Promise(r=>setTimeout(r,wait))}})();
+let token=hash||'';
+if(hash){history.replaceState(null,'',location.pathname)}
+const SLOW=20,LOW=25;
+let last=null,seenAt=null,contact='new',starting=null,note=null,url,shown='',slow=false,wake=()=>{};
+const call=(path,method='GET')=>fetch(path,{method,cache:'no-store',signal:AbortSignal.timeout(2000),headers:{Authorization:'Bearer '+token}});
+const sec=x=>x.toFixed(1)+' s';
+function say(kind,title,guide){if($('banner').className!==kind)$('banner').className=kind;put('title',title);put('guide',guide)}
+function tell(title,guide,ms=6000){note={title,guide,until:Date.now()+ms};render()}
+
+// Stop is sent at once and never waits for anything. It repeats only if it did not get through.
+async function stop(){
+ const pending=starting;
+ for(let i=0;i<4;i++){try{const r=await call('/stop','POST');if(r.ok){note=null;wake();break}throw 0}catch{
+  tell('Stop did not get through','Pick up the car now. Then press Ctrl+C in the terminal that runs this page.',15000);await new Promise(r=>setTimeout(r,250))}}
+ // A stop pressed while a start is still on its way must also stop that run.
+ if(pending){await pending;call('/stop','POST').catch(()=>{});wake()}
+}
+function begin(path){
+ if(starting||$('start').disabled)return;
+ $('start').disabled=$('replay').disabled=true;$('stop').focus({preventScroll:true});
+ starting=call(path,'POST').then(r=>{if(r.ok)note=null;else if(r.status===409)tell('Already running','Stop this run before starting another.');else tell('The run did not start',r.status===401?'The access token is wrong.':'The laptop program refused. Look at the terminal.')})
+  .catch(()=>tell('The run may not have started','The laptop program did not answer. Watch the car and press Stop.')).finally(()=>{starting=null;wake()});
+}
+const mark=()=>{if(!$('lap').disabled)call('/lap','POST').then(()=>wake()).catch(()=>tell('Lap not counted','The laptop program did not answer.'))};
+$('stop').onclick=stop;$('start').onclick=()=>begin('/start');$('replay').onclick=()=>begin('/replay');$('lap').onclick=mark;
+$('access').onsubmit=e=>{e.preventDefault();token=$('token').value.trim();contact='new';try{sessionStorage.setItem('token',token)}catch{}wake()};
+addEventListener('keydown',e=>{
+ if(e.code==='Space'||e.code==='Escape'){e.preventDefault();if(!e.repeat)stop();return}
+ if(e.key==='Enter'&&e.target===$('start')&&!e.shiftKey){e.preventDefault();if(!$('start').disabled)tell('Not started','To start from the keyboard, press Shift + Enter on this button.')}
+ else if(e.key.toLowerCase()==='l'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.target!==$('token'))mark();
+},true);
+// Space must never press a focused button.
+addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()},true);
+function keys(){const on=document.hasFocus();$('keys').className=on?'':'off';put('keys',on?'Space or Esc also stops.':'Click this page so that Space can stop the car.')}
+addEventListener('focus',keys);addEventListener('blur',keys);
+
+function problem(s){const e=s.error||'';
+ if(/lane lost/.test(e))return s.elapsed<.5?['No lane at the start','The camera saw no dashes, so the car did not set off. Put it on them and start again.']
+  :['Lane lost, car stopped','It could no longer see the dashes. Put it back on them, check for glare, and start again.'];
+ if(/froze|stale/i.test(e))return['Video froze, car stopped','Keep the car close to the laptop and close other programs, then start again.'];
+ if(/stream|camera/i.test(e))return['No video from the car','Check that the car is switched on and the laptop is on its Wi-Fi, then start again.'];
+ if(/UDP|packet/i.test(e))return['Wi-Fi to the car failed','Check that the car has stopped. Rejoin its Wi-Fi, then start again.'];
+ if(/record/i.test(e))return['Recording failed, run ended','Check that the car has stopped and that the laptop has free disk space.'];
+ return['The run ended with a problem','Check that the car has stopped, then start again. Reported: '+(e||'nothing')+'.']}
+
+function banner(s){
+ const replay=s.mode==='replay';
+ if(s.state==='stopping')return say('done','Stopping',replay?'Ending the replay.':'The stop order has been given. Keep a hand near the car.');
+ if(s.state==='running'&&!s.frames)return replay?say('','Opening the recording','This is a replay. The car does not move.')
+  :s.car?say('warn','Waiting for steady video','The car sets off by itself as soon as the video is steady. Keep a hand ready.'):say('','Opening the video','No car is used in this mode.');
+ if(s.state==='running'){
+  if(replay)return say('','Replaying a recorded run',slow?'The laptop is running slowly, so this looks jerky. The car is not moving.':'These pictures are from an earlier run. The car is not moving.');
+  if(!s.car)return say('drive','Running without the car','The lane finder is working on a video or simulator.');
+  return slow?say('warn','Laptop too slow, be ready to stop','Steering lags, so the car may swerve. Close other programs before the next run.')
+   :say('drive','Driving itself','It steers from its camera along the dashes. Press Stop, Space or Esc to end the run.')}
+ if(s.state==='fault'||s.error)return say('warn',...problem(s));
+ if(s.reason==='time limit')return say('done','Time up',`The run lasted its full ${Math.round(s.limit||s.elapsed)} seconds. Put the car back on the dashes for another run.`);
+ if(s.reason==='operator stop')return replay?say('done','Replay stopped','These are the replay’s numbers, not a new run.')
+  :s.frames?say('done','Stopped by the operator','Put the car back on the dashes for another run.'):say('done','Stopped before setting off','Press Start driving when the car is in place.');
+ if(s.reason)return replay?say('done','Replay finished','These are the replay’s numbers, not a new run.'):say('done','Run finished','The source has no more pictures.');
+ if(s.car_link===false)return say('warn','Car not connected','Switch the car on and join its Wi-Fi (WL_FPV_CAR).'+(s.replay?' Replay works without the car.':''));
+ if(s.battery!==null&&s.battery<LOW)return say('warn','Ready, but the laptop battery is low','A slow laptop can make the car swerve. '+(s.plugged?'Keep it plugged in.':'Plug it in before driving.'));
+ say('','Ready to start',s.car?'The laptop is on the car’s Wi-Fi. The camera is checked after you press Start.':'No car is used in this mode.')}
+
+function health(s){
+ $('h-link').hidden=!s.car;put('link',s.car_link===null?'Unknown':s.car_link?'Joined':'Not joined');$('h-link').className=s.car_link===false?'bad':'';
+ const ended=s.state!=='running'&&s.frames&&s.elapsed>1,rate=ended?s.frames/s.elapsed:s.fps;
+ put('fps',rate===null||rate===undefined||(!ended&&s.state!=='running')?'–':Math.round(rate)+' a second'+(ended?' (average)':slow?', slow':''));
+ $('h-fps').className=slow||(ended&&rate<SLOW)?'bad':'';
+ $('h-bat').hidden=s.battery===null;put('battery',s.battery+'%'+(s.battery<LOW?', low':'')+(s.plugged?', plugged in':''));$('h-bat').className=s.battery!==null&&s.battery<LOW?'bad':''}
+
+let lapKey='';
+function strip(s,best){
+ const total=Math.max(s.limit||60,s.elapsed),key=s.laps.join()+'/'+(s.limit||total);$('hint').hidden=s.frames>0;
+ $('done').style.width=(100*s.elapsed/total).toFixed(1)+'%';
+ if(key===lapKey)return;lapKey=key;let from=0;
+ $('laps').replaceChildren(...s.laps.map((time,i)=>{const e=document.createElement('li'),fast=s.laps.length>1&&time===best;
+  e.style.left=100*from/total+'%';e.style.width=100*time/total+'%';from+=time;e.className=fast?'best':'';
+  e.textContent=`Lap ${i+1}: ${sec(time)}${fast?' best':''}`;return e}))}
+
+function show(s){
+ const run=s.state==='running',busy=run||s.state==='stopping',ended=!busy&&s.frames>0,n=s.laps.length,best=n?Math.min(...s.laps):null;
+ slow=run&&s.fps!==null&&s.fps<(slow?22:SLOW);
+ health(s);strip(s,best);
+ $('start').disabled=$('replay').disabled=busy||!!starting;$('replay').hidden=!s.replay;
+ $('lap').disabled=!run||!s.frames;$('lap').hidden=$('wheel').hidden=ended;
+ const limit=busy||s.frames?s.limit:s.drive_limit;
+ put('clock-name',ended?(s.mode==='replay'?'Replayed':'Ran for'):limit?'Time left':'Time');
+ put('clock',ended||!limit?Math.round(s.elapsed):Math.max(0,Math.ceil(limit-s.elapsed)));put('count',n);
+ put('best',best===null?'–':sec(best));
+ put('a-name',ended?'Unfinished':'This lap');put('a',s.frames?sec(s.lap_elapsed):'–');
+ put('b-name',ended?'Average lap':'Last lap');put('b',n?sec(ended?s.laps.reduce((x,y)=>x+y)/n:s.laps[n-1]):'–');
+ const turn=Math.round(100*Math.abs(s.steering)),side=s.steering<0?'left':'right';
+ put('steer',!run||!s.frames?'–':turn<4?'straight':`${turn}% ${side}`);put('lane',!run||!s.frames?'–':s.valid?'seen':'not seen');
+ $('turn').style.transform=`scaleX(${run?Math.max(-1,Math.min(1,s.steering)):0})`;
+ const blank=!s.frames;$('view').className=blank?'blank':'';$('empty').hidden=!blank;if(blank)$('preview').hidden=true;
+ $('steps').hidden=busy;$('wait').hidden=!busy;put('empty-title',busy?(s.mode==='replay'?'Opening the recording':'Waiting for video'):'The Amazing Race');
+ if(busy&&s.waited!==null)put('wait',`${Math.floor(s.waited)} s so far.${s.car&&s.mode!=='replay'?' It gives up after about 25 s without steady video.':''}`)}
+
+function render(){
+ if(note&&Date.now()>note.until)note=null;
+ const lost=contact==='lost'||contact==='denied';document.body.classList.toggle('stale',lost&&!!last);
+ $('access').hidden=contact!=='denied'&&!!token;
+ if(lost){$('start').disabled=$('replay').disabled=true}
+ const image=last&&last.frames>0,badge=$('badge');
+ badge.hidden=!image||!(lost||last.mode==='replay'||last.state!=='running');
+ if(!badge.hidden)put('badge',lost?'Old picture':last.mode==='replay'?'Replay, not live':'Last picture of the run');
+ if(note)return say('warn',note.title,note.guide);
+ if(!token)return say('warn','Access token needed','Open the page address printed in the terminal, or paste its token here.');
+ if(contact==='denied')return say('warn','Access token not accepted','This page is probably from an earlier session. Open the new address printed in the terminal.');
+ if(contact==='lost')return say('lost','Lost contact with the laptop program',(last&&last.car&&last.state!=='stopped'?'The car may still be moving, so pick it up. ':'')+(seenAt?`Numbers and picture are old, from ${seenAt.toLocaleTimeString()}. `:'')+'If this stays, run scripts/present.sh again.');
+ if(contact==='new')return say('','Opening the page','Waiting for the laptop program to answer.');
+ banner(last)}
+
+keys();
+(async function loop(){for(;;){let wait=400;
+ if(token){
+  try{const r=await call('/status');
+   if(r.status===401)contact='denied';else if(!r.ok)throw 0;
+   else{const s=await r.json();contact='ok';seenAt=new Date();last=s;if(s.state!=='stopped'&&s.state!=='fault')wait=90}
+  }catch(e){
+   // A browser that has only just opened can hold requests for a few seconds. That is not lost contact.
+   contact=e.name==='TimeoutError'&&performance.now()<12000&&!(last&&last.state!=='stopped')?'new':'lost';console.warn('Status failed:',String(e))}
+  // A display error must not look like lost contact, or end this loop.
+  try{if(contact==='ok')show(last);render()}catch(e){console.error(e)}
+  // Fetch a picture only when there is a new one.
+  const s=last,id=s&&s.mode+s.frames+s.state;
+  if(contact==='ok'&&s.frames&&(id!==shown||$('preview').hidden)){try{const p=await call('/preview');
+   if(p.ok){const n=URL.createObjectURL(await p.blob());$('preview').src=n;$('preview').hidden=false;shown=id;if(url){const o=url;setTimeout(()=>URL.revokeObjectURL(o),500)}url=n}}catch{}}
+ }else render();
+ await new Promise(r=>{wake=r;setTimeout(r,wait)})}})();
 </script></body></html>
