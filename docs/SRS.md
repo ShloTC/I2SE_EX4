@@ -2,47 +2,41 @@
 
 ## Goal
 
-The car should use its camera to stay in the lane and drive as many laps as possible in one minute. A passing run needs at least one complete lap in under 60 seconds without leaving the lane. The course track may change.
+The car should use its front camera to follow a changing course and complete as many laps as possible in one minute. The course minimum is one complete lap in under 60 seconds without leaving the lane.
 
-## How we plan to use it
+## Operating modes
 
-We will run the same vision and control code in three modes.
+- **Video** processes a local clip and records proposed commands. It sends no commands to a vehicle.
+- **Simulation** feeds commands to Donkey Car and reads the resulting observations.
+- **Physical car** reads the RTSP camera stream and sends UDP control packets through the Wi-Fi adapter.
+- **Race page** starts and stops a selected mode and displays the preview and run status.
 
-- **Video file** — process a supplied clip and show the lane and proposed commands. No car is driven in this mode.
-- **Simulation** — send commands to the simulator and use its next camera frame to decide what to do.
-- **Physical car** — read the real camera feed and send commands using the car's control protocol.
+## Requirements and checks
 
-An operator can start and stop a run from a phone. Once a run starts, the driving decisions are automatic.
-
-## Requirements
-
-| ID | Requirement | How we will check it |
+| ID | Requirement | Implementation and verification |
 | --- | --- | --- |
-| FR-01 | Read frames from a video file, the simulator and the car. | Test each source and check its frame size and timing. |
-| FR-02 | Estimate the lane center and draw it on the video. | Review the overlay on straights and turns. |
-| FR-03 | Calculate steering and speed commands and show them on the overlay. | Compare the display with the logged commands. |
-| FR-04 | Drive automatically in simulation and on the car. | Run each with the controller using the camera feed. |
-| FR-05 | Complete one lap in under 60 seconds without leaving the lane. Aim for more laps in the one-minute race. | Time a physical run on the course track. |
-| FR-06 | Provide a simple web page that works on a phone. | Check the preview and start/stop controls on a phone. |
-| FR-07 | Save the original video, overlay video and a CSV with time, frame, wheel and speed at the original frame rate. | Check that the files and CSV rows line up. |
-| FR-08 | Define how to tune and benchmark the system in simulation and on real videos. | Follow the [benchmark plan](TRAINING_BENCHMARK.md) and record the results. |
-| FR-09 | Stop sending motion commands if the operator stops the run or the input becomes unusable. | Test stop and lost-frame cases, then check the car's actual response. |
+| FR-01 | Read frames from video, simulator and car. | Video and Donkey sources and the Wi-Fi camera adapter are implemented. Check each with its actual input. |
+| FR-02 | Estimate and display the lane center. | The detector returns a target path, confidence and validity. The white-mat settings follow the dashed marking with bend offsets. Review the overlay and physical lane position on straights and bends. |
+| FR-03 | Calculate steering and throttle. | Image and pursuit controllers produce bounded commands. Compare overlay values with the command log. |
+| FR-04 | Drive in simulation and on the physical car. | Both adapters use the processing pipeline. A live simulator run and a car run require separate checks. |
+| FR-05 | Complete a lap in under 60 seconds without leaving the lane. | The final white-mat report records three laps during 60 seconds. Review the phone video to assess lane departures. See [car findings](CAR_FINDINGS.md). |
+| FR-06 | Provide start, stop and status controls on a web page. | The token-protected server serves the race page. Phone access also needs a reachable laptop address. |
+| FR-07 | Save original video, overlay and command data aligned with the source frames. | The recorder writes both videos, command and telemetry CSV files and a summary. The overlay is at most 640 pixels wide. Live input may skip frames before processing, so the recorded rate needs checking. |
+| FR-08 | Tune and evaluate the detector and controller. | Use the calibration and analysis tools, synthetic tests and recorded runs. See [benchmarks](TRAINING_BENCHMARK.md). |
+| FR-09 | Stop on operator request or when input becomes unusable. | The adapter sends neutral on timeout. Configured lane hold and optional bounded reverse recovery can continue briefly after a lost detection. Review this exception against the course safety requirement and verify the car's physical response separately. |
 
-FR-09 is our proposed safety behavior. We need to verify what the physical car does when the connection is lost.
+## Constraints
 
-## Other constraints
+- The driving controller uses camera observations. Simulator telemetry may be recorded for evaluation.
+- Steering, throttle and vision settings depend on the car and track.
+- Camera delay, processing time, Wi-Fi interruptions, battery state and tight turns affect performance.
+- A controlled test area and accessible physical cutoff are required for physical runs.
+- A network stop request may take time to affect the car. Check the actual hardware behavior before arming.
 
-- Measure processing time and delay on the computer used for the demo.
-- Keep camera settings, controller limits and output paths configurable.
-- Use camera information for driving. Simulator position data can be used to score tests.
-- Begin physical tests at low speed in a controlled area with someone ready to stop the car.
+## Acceptance evidence
 
-## Questions to resolve
+The repository includes [final replay](media/final_run.mp4), [phone video](media/final_run_phone.mp4) and the team's [run findings](CAR_FINDINGS.md). The page's lap count is based on a turquoise finish line or a manual mark. Review the video for the no-departure requirement as well as the lap times.
 
-- What stream and control protocol does the supplied car use?
-- What are the camera angle, frame rate and resolution?
-- What lane markings and turn radii will the course track have?
-- Where can we test the car on a temporary track before the demo?
-- How close can we get the simulator camera and steering response to the real car?
+Automated tests cover software behavior using synthetic images, fake cameras and simulated vehicles. They do not establish physical safety or track performance.
 
-Source — [Assignment 4](https://docs.google.com/document/d/14_jicoe6Cy0URttLHZS8wWPrPN0YX39p/edit).
+Source for the course requirements is [Assignment 4](https://docs.google.com/document/d/14_jicoe6Cy0URttLHZS8wWPrPN0YX39p/edit).

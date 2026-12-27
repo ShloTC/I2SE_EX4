@@ -1,31 +1,40 @@
 # Simulation Review
 
-We need a simulator that gives us a forward camera view and lets us steer and change throttle. We also want its view and response to be close to the course car.
+## Choice and implementation
 
-## Options
+Donkey Car is the implemented simulator integration. The adapter uses Gymnasium to reset the environment, converts RGB observations to BGR and steps the environment with steering and throttle. The pipeline receives the next frame after each step. Simulator telemetry can be recorded for scoring.
 
-| Option | Advantages | Things to check |
+The default environment is `donkey-generated-track-v0`. The example configuration in [sim.example.json](../config/sim.example.json) uses yellow-divider detection and image-based control. It is separate from the black-dash white-mat configuration used on the car.
+
+## Alternatives considered
+
+| Option | Advantages | Limitations |
 | --- | --- | --- |
-| Donkey Car simulator | Provides camera images and steering/throttle controls through a Python integration. The camera position, angle and field of view can be configured. | Setup takes some work. The tracks and vehicle response may differ from the course car. |
-| Webots | Supports vehicle models and configurable cameras. | We may need to build a matching track and configure the vehicle ourselves. |
-| Small custom simulator | A simple 2D model could help test the controller quickly. | A top-down view alone cannot test our FPV detector. Rendering a forward view adds work. |
+| Donkey Car | Camera observations and steering/throttle through the Python integration | Requires a compatible executable and environment. Vehicle response may differ from the course car. |
+| Webots | Configurable sensors and vehicle models | A matching vehicle and track would need to be configured. |
+| Custom 2D simulator | Fast controller experiments | A top-down model alone cannot validate the front-camera detector. |
 
-## Our starting choice
+## Running Donkey
 
-We plan to try Donkey Car first. The first check is whether we can get a camera frame, send a steering command and see the next frame change. If setup or the camera view is a poor fit, we can revisit Webots.
+Install the optional simulator dependencies with Git available.
 
-Using the Donkey simulator does not tell us whether the physical car supports Donkey hardware. We will check the course car separately.
+~~~bash
+python -m pip install '.[sim]'
+python -m racer sim --exe /path/to/donkey_sim --env donkey-generated-track-v0 --config config/sim.example.json --seconds 60
+~~~
 
-## What to compare
+Replace the executable path with the one installed on your computer. On Windows, quote a path containing spaces. The example uses the course simulator's yellow-divider settings, which may need adjustment for a different environment.
 
-1. Compare simulator frames with the course FPV clips. Adjust the camera where possible and note differences in perspective, lighting and markings.
-2. Check steering direction, throttle response and command timing.
-3. Try different starting positions and tracks. Record laps, lane departures and timing.
-4. Check the detector on course clips we did not use for tuning.
+## Evaluation
 
-This comparison is based on the documentation. We have not run either simulator with our controller yet.
+1. Check that the camera view opens and steering moves in the expected direction.
+2. Run on straights and bends from several starting positions.
+3. Review the overlay and `commands.csv`. Record laps, departures, interventions and timing.
+4. Compare the simulator camera and steering response with the physical car. Tune the two configurations separately.
 
-## Sources
+The repository includes adapter tests with a fake Gymnasium environment. These verify the interface. A full live simulator benchmark is not documented here, so record its results when available. The physical white-mat results are in [car findings](CAR_FINDINGS.md).
+
+## References
 
 - [Donkey simulator guide](https://docs.donkeycar.com/guide/deep_learning/simulator/)
 - [Webots sensors](https://www.cyberbotics.com/doc/guide/sensors)

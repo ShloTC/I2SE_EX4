@@ -2,63 +2,61 @@
 
 ## Overview
 
-Each frame goes through lane detection and then the controller. In simulation or on the car, the vehicle adapter sends the resulting command. The next camera frame tells us how the car moved.
+The same vision and control components run on video, in Donkey Car and on the course car. A live vehicle closes the loop by returning a new camera frame after commands are applied. Video mode computes proposed commands without sending them to a vehicle.
 
 ~~~mermaid
 flowchart TD
-    A[Frame source] --> B[Lane detector]
-    B --> C[Controller]
-    C --> D[Vehicle adapter]
-    D --> A
-    A --> E[Overlay and recorder]
-    B --> E
-    C --> E
-    F[Web page] --> G[Run manager]
-    G --> D
-    G --> C
+    W[Race page] --> M[Run manager]
+    M --> P[Processing pipeline]
+    S[Frame source] --> P
+    P --> V[Lane detector]
+    V --> C[Controller]
+    C --> A[Vehicle adapter]
+    A --> S
+    P --> R[Overlay and recorder]
+    P --> M
+    M --> W
 ~~~
 
-A video file has no feedback loop. We can still calculate commands and draw them on the clip, but we cannot tell from that clip how the car would have moved.
+The page receives frames and command state through the run manager. In video mode there is no vehicle adapter. The recorder writes to disk independently of the page.
 
-## Main parts
+## Components
 
-| Part | Job |
+| Component | Responsibility |
 | --- | --- |
-| `FrameSource` | Reads frames and reports end of file or a connection problem. |
-| `LaneDetector` | Finds centerline points and reports when the estimate is unreliable. |
-| `Controller` | Uses the lane estimate to choose steering and throttle within set limits. |
-| `VehicleAdapter` | Converts the command to the simulator's or car's format and can request a stop. |
-| `Pipeline` | Runs the steps for each frame. |
-| `Recorder` | Saves original video, overlay video and command rows. |
-| `RunManager` | Tracks whether a run is stopped, active or in a fault state. |
-| `WebApp` | Shows status and a preview and accepts start/stop requests. |
+| `core.models` | Defines frames, lane estimates, commands and the stop command. |
+| `vision.lane_detector` | Selects the configured detector and returns an ordered path with validity and confidence. |
+| `vision.dark_dashes` | Finds dark dashes by local contrast, links them on an approximate floor plane and uses recent path history. |
+| `vision.yellow_divider` | Detects a yellow divider for the simulator example. The default `bands` algorithm fits a marking from HSV bands. |
+| `control.controller` | Computes image-based steering or pure-pursuit steering. Pursuit uses floor coordinates, a lookahead target and optional offsets. |
+| `control.speed` | Optionally estimates motion from successive dashes and trims throttle. The estimate is in camera heights per second. |
+| `core.recovery` | When reverse is enabled and the last steering command was sufficiently large, pauses, backs up with opposite steering and pauses before resuming. Attempts are bounded. |
+| `adapters` | Reads video, steps the Donkey environment or communicates with the car over RTSP and UDP. |
+| `core.pipeline` | Coordinates detection, control, optional lane hold or recovery, overlay and recording. |
+| `recording.recorder` | Writes original video, a smaller overlay, command CSV, telemetry CSV and a summary. |
+| `web.server` | Manages one run at a time, serves the race page and exposes token-protected status and control endpoints. |
 
-## Data we pass between parts
+## Data and coordinates
 
-These are the initial conventions we plan to use.
-
-- `Frame` has an image, frame index and source timestamp in seconds. For live input we also track the monotonic receipt time to detect stale frames.
-- `LaneEstimate` has ordered centerline points in image coordinates, a confidence value and a validity flag.
-- `ControlCommand` has steering from -1 to 1 and throttle from 0 to 1. Zero steering means straight, positive means right and zero throttle means stop.
-- The CSV uses `time`, `frame`, `wheel` and `speed`. We propose mapping wheel to 0–100 with 50 as straight, and speed to commanded throttle on a 0–100 scale.
-
-The adapter will map these values to the actual device. We need to check steering direction, neutral and stop values on the car.
+- A `Frame` contains a BGR image, index and source timestamp. Live car timestamps are relative to the adapter's monotonic clock at receipt.
+- A `LaneEstimate` contains near-to-far image points, a heuristic confidence and a validity flag. The configured target can be on or offset from a marking. The detector does not directly prove the car is inside both physical boundaries.
+- A `ControlCommand` uses steering from -1 to 1 and forward throttle from 0 to 1. Negative steering is left. An optional reverse command uses a separately configured reverse byte.
+- The command CSV records `time,frame,wheel,speed`. Wheel is a 0–100 command scale with 50 at center. Speed is commanded throttle in percent. Actual speed is not measured by that column.
+- Floor distances in the pursuit and speed modules are in camera heights, using a flat-floor projection. Slopes and camera changes introduce error.
 
 ## Frame processing
 
-1. Read a frame and check that it is usable and recent.
-2. Estimate the lane center and confidence.
-3. Compute steering and throttle. Reduce throttle for turns.
-4. Send the command if the run is active.
-5. Draw the overlay and record the frame and command.
-6. On a stop request or invalid input, request a stop and show the reason.
+1. Read the latest frame and detect the target marking.
+2. Compute steering and throttle. When enabled, speed hold adjusts throttle using visual dash motion.
+3. Start the vehicle only after a valid lane estimate. Apply commands while the run is active.
+4. If the lane becomes invalid, use only the configured hold budget. With reverse enabled, a hard-turn loss can trigger bounded recovery. Otherwise request a stop.
+5. Draw the overlay and queue the frame and command for recording. A full recording queue ends a live run rather than silently dropping queued frames.
+6. On stop, timeout or error, request a vehicle stop and close the resources.
 
-For file playback, preserve frame order and source timing. For live input, measure delay and avoid letting old frames build up. If recording drops frames, report it so we can fix the recording path.
+## Safety and limitations
 
-## Connections and safety
+The Wi-Fi adapter requires both `--arm` and `safety_confirmed`. Its heartbeat sends neutral when commands or camera frames become stale and disarms an active run. A car may take time to stop if communication is lost. Verify the hardware's behavior and keep a physical cutoff accessible.
 
-The Donkey adapter will read simulator images and send controls through its API. The car adapter depends on the protocol of the supplied car. The course example is a starting point for checking it.
+The car configuration controls steering endpoints, throttle bytes and lane-hold and reverse options. The white-mat settings permit up to eight held frames. Reverse is disabled unless a reverse byte is configured. The hill configuration enables it and requires separate physical verification.
 
-The system starts stopped and needs an explicit start. On a fault, it requests a stop and stays stopped until the operator starts again. We need to test connection loss and check whether the car has a watchdog or a physical cutoff.
-
-Keep simulator position data out of the driving controller. We can use it when scoring test runs.
+The web server binds to localhost by default. A token of at least 16 characters is required. Network access from a phone requires a reachable laptop address and a trusted network.

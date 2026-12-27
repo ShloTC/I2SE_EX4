@@ -1,29 +1,40 @@
-# Training and Benchmarks
+# Tuning and Benchmarks
 
-## First approach
+## Approach
 
-We plan to start with a rule-based detector and controller. We will tune the image thresholds, the part of the frame we look at, steering response and throttle limits. If that approach is unreliable, we can try a learned detector or controller later.
+The current system uses a rule-based detector and controller. There is no trained neural network in the driving pipeline. Tune the image thresholds, target offsets, pursuit lookahead, steering gain and throttle settings for each track and vehicle.
 
-## Real videos
+## Video evaluation
 
-1. Split the course clips into tuning and evaluation sets. Keep frames from the same clip in one set.
-2. Mark lane boundaries or center points on a sample of frames. Note frames where the lane is hard to see.
-3. Tune on the first set and save the settings.
-4. Check the held-out clips. Measure centerline error in pixels at fixed image rows, the fraction of valid detections and processing time per frame. Report ambiguous frames separately.
+Use labelled clips to measure the marking error. Keep complete clips together when splitting tuning and evaluation data so adjacent frames do not appear in both sets.
 
-A recorded clip lets us check the overlay and commands. It cannot show whether those commands would have kept the car in the lane.
+The labels CSV has `frame,y,x` columns. Coordinates are normalized to the image dimensions, with 0 at the top or left and values below 1. Multiple labelled points can share a frame.
+
+~~~bash
+python -m racer.calibrate --video path/to/clip.mp4 --labels path/to/labels.csv --check-config config/white_mat.json
+python -m racer.calibrate --video path/to/clip.mp4 --labels path/to/labels.csv --output tuned.json
+~~~
+
+The calibration command scores missing or invalid paths and searches HSV-band settings. Its generated configuration uses the default band detector and default control settings. It does not tune the dark-dash pursuit controller. Use the first command to evaluate an existing configuration.
+
+For a recorded run, inspect the analysis output.
+
+~~~bash
+python -m racer.analyze runs/REPLACE_WITH_RUN_FOLDER/original.mp4 --config config/white_mat.json
+~~~
+
+This writes `review.csv` and `review.png` beside the video. Motion and edge distances are estimates. Edge distances are unreliable in bends.
 
 ## Simulation
 
-1. Set the camera and markings as close to the course videos as practical.
-2. Tune at low throttle and change one setting at a time.
-3. Test on starting positions or tracks we did not use for tuning.
-4. Record laps, lap time, lane departures, interventions and command timing in a one-minute run.
+Start at low throttle, then vary the starting position and track. Record lap time, departures, intervention count, frame rate and settings. Simulator position data can score a run. The driving controller uses camera observations.
 
-Simulator position data can help score runs. The driving controller should use the camera feed.
+## Physical evaluation
 
-## Physical car
+Check neutral and steering direction in a controlled area before driving. Review the camera and command delay, then run a lap and a timed 60-second session. Record the configuration, revision, duration, laps, lane departures and any intervention.
 
-Once stop behavior is checked, measure steering response and camera/control delay at low speed. If we can make a temporary track, use it to tune the controller before testing a full lap.
+## Recorded results
 
-For each run, record the date, software revision, settings, track or clip, metrics and problems. Results are pending testing.
+The white-mat final run lasted 60 seconds. The race page counted laps of 17.1, 18.2 and 19.0 seconds. Earlier runs and limitations are in [car findings](CAR_FINDINGS.md). These results do not establish repeatability across all tracks.
+
+No held-out labelled-video error or live Donkey benchmark is reported here. Add those measurements when available.
