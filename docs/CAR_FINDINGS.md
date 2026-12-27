@@ -15,6 +15,18 @@ a map of the track rebuilt from the good lap, where the car does up to about 4.5
 camera heights per second and cannot turn tighter than a radius of about 2.5-3.
 `config/white_mat.first_lap.json` keeps the steering that finished the lap.
 
+Run `20261227-172221-2d31f3` (commit `b537948`, tag `drove-60s`) then drove the
+full 60 seconds: laps of 20.3 and 25.3 seconds and part of a third. It cut over
+the inside line in left bends and slowed by 38% in bends on the second lap.
+
+Changes since then, not yet tried on the car:
+
+- Video decoding on one thread and sending commands at once. In a local test
+  this cut our part of the delay from about 190 to 55 ms.
+- Speed hold: throttle is trimmed to keep speed steady, up to byte 151.
+- `line_offset` 0 and `lookahead` 3.2, tuned for delays of 0.12-0.26 s.
+- One second of steady video, with retries, is required before driving off.
+
 ## Car
 
 | Item | Finding |
@@ -32,8 +44,11 @@ camera heights per second and cannot turn tighter than a radius of about 2.5-3.
   nearby cars share channel 1, so interference is suspected but not proven.
 - Speed drops in tight bends and probably varies with battery charge.
 - With no track in view the detector still reports a lane in 8 of 275 frames.
+- The inner lane edge is only about 1.0-1.3 camera heights from the dashes in
+  bends (1.8 left, 1.3 right on straights). With `line_offset` -0.3 the car cut
+  over it in left bends. The setting is now 0, tested in simulation only.
 - Edge distances from `racer.analyze` are unreliable in bends.
-- For this car only, `lane_hold_frames` lets it drive through up to 6 frames
+- For this car only, `lane_hold_frames` lets it drive through up to 8 frames
   without a lane. The default is still to stop at once.
 
 ## Running it

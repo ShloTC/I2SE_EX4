@@ -8,6 +8,7 @@ from pathlib import Path
 import cv2
 
 from racer.adapters.donkey_sim import DonkeySimulator
+from racer.adapters.recorded_run import RecordedRun
 from racer.adapters.video_file import VideoFileSource
 from racer.adapters.wifi_car import CarConfig, WifiCar
 from racer.config import load_components
@@ -31,11 +32,11 @@ def make_run(args, mode):
             return "operator stop"
         vehicle = None
         if mode == "video":
-            source = VideoFileSource(args.video)
+            source = (RecordedRun if getattr(args, "recorded_run", False) else VideoFileSource)(args.video)
         elif mode == "sim":
             source = vehicle = DonkeySimulator(args.exe, args.env)
         else:
-            source = vehicle = WifiCar(CarConfig.load(args.car_config), armed_by_user=args.arm)
+            source = vehicle = WifiCar(CarConfig.load(args.car_config), armed_by_user=args.arm, cancel=event)
         return run_session(source, vehicle, output_path(args.output), event, detector, controller,
                            seconds=args.seconds, realtime=args.realtime, on_frame=on_frame)
     return run
@@ -70,7 +71,7 @@ def main(argv=None):
         if args.mode == "serve":
             replay = None
             if args.replay:
-                replay_args = argparse.Namespace(**{**vars(args), "video": args.replay, "realtime": True,
+                replay_args = argparse.Namespace(**{**vars(args), "video": args.replay, "recorded_run": True, "realtime": True,
                                                     "seconds": None, "output": str(Path(args.output) / "replays")})
                 replay = make_run(replay_args, "video")
             manager = RunManager(run, replay)

@@ -1,6 +1,7 @@
 import math
 from dataclasses import dataclass
 
+from racer.control.speed import SpeedHold, dashes_only
 from racer.core.models import ControlCommand, LaneEstimate, STOP
 from racer.vision.dark_dashes import to_floor
 
@@ -22,6 +23,14 @@ class ControlConfig:
     pursuit_gain: float = 1.3
     line_offset: float = 0.0  # drive this far right of the marking
     axle_back: float = 0.7  # rear axle behind the camera
+    # Trim the throttle to hold these speeds, in camera heights per second.
+    # Needs the pursuit algorithm. Off leaves the fixed throttle.
+    speed_hold: bool = False
+    speed_straight: float = 3.8
+    speed_bend: float = 3.5
+    speed_gain: float = 0.08
+    speed_trim_down: float = 0.1
+    speed_trim_up: float = 0.35
 
     def __post_init__(self):
         if self.algorithm not in ("image", "pursuit"):
@@ -33,6 +42,11 @@ class ControlConfig:
             raise ValueError("Throttle and slowdown must be between 0 and 1")
         if self.position_gain < 0 or self.heading_gain < 0:
             raise ValueError("Gains must be nonnegative")
+        if type(self.speed_hold) is not bool:
+            raise ValueError("Speed hold must be true or false")
+        if not (0.6 < self.speed_bend <= self.speed_straight <= 5 and 0 <= self.speed_gain <= 0.3
+                and 0 <= self.speed_trim_down <= 0.5 and 0 <= self.speed_trim_up <= 0.5):
+            raise ValueError("Invalid speed settings")
 
 
 def floor_path(lane, width, height):
@@ -67,8 +81,33 @@ def point_at(points, distance):
 class Controller:
     def __init__(self, config: ControlConfig | None = None):
         self.config = config or ControlConfig()
+        c = self.config
+        self.speed_hold = None
+        if c.speed_hold and c.algorithm == "pursuit":
+            self.speed_hold = SpeedHold(c.speed_straight, c.speed_bend, c.speed_gain,
+                                        c.speed_trim_down, c.speed_trim_up)
 
-    def compute(self, lane: LaneEstimate, image_width: int, image_height: int | None = None) -> ControlCommand:
+    def reset(self):
+        """Forget the previous run."""
+        if self.speed_hold is not None:
+            self.speed_hold.reset()
+
+    def compute(self, lane: LaneEstimate, image_width: int, image_height: int | None = None,
+                timestamp: float | None = None) -> ControlCommand:
+        command = self._steer(lane, image_width, image_height)
+        if self.speed_hold is None or timestamp is None or command.throttle <= 0:
+            return command
+        config = self.config
+        bend = 0.0
+        if config.turn_slowdown > 0:
+            bend = clamp((1 - command.throttle / config.max_throttle) / config.turn_slowdown, 0.0, 1.0)
+        dashes = to_floor(dashes_only(lane.centerline), image_width, image_height or image_width * 9 / 16)
+        trim = self.speed_hold.update(dashes, bend, timestamp)
+        # Below this the car sends byte 146, where it nearly stalled in bends.
+        low = min(command.throttle, 0.07)
+        return ControlCommand(command.steering, clamp(command.throttle + trim, low, 1.0))
+
+    def _steer(self, lane: LaneEstimate, image_width: int, image_height: int | None) -> ControlCommand:
         if image_width <= 0:
             raise ValueError("Image width must be positive")
         if not lane.valid or len(lane.centerline) < 2:

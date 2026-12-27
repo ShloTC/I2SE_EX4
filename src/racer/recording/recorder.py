@@ -2,6 +2,7 @@ import csv
 import json
 import queue
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -19,6 +20,9 @@ class Recorder:
         self._raw = None
         self._overlay = None
         self._size = None
+        # The two videos are encoded side by side. One after the other takes
+        # nearly a whole frame period and could fill the queue during a run.
+        self._pool = ThreadPoolExecutor(1)
         self._csv_file = (self.path / "commands.csv").open("w", newline="", encoding="utf-8")
         self._csv = csv.writer(self._csv_file)
         self._csv.writerow(["time", "frame", "wheel", "speed"])
@@ -44,8 +48,9 @@ class Recorder:
             self._overlay = self._writer("overlay.mp4", size)
         if size != self._size:
             raise ValueError("Video dimensions changed during recording")
+        pending = self._pool.submit(self._overlay.write, overlay)
         self._raw.write(frame.image)
-        self._overlay.write(overlay)
+        pending.result()
         self._csv.writerow([f"{frame.timestamp:.6f}", frame.index,
                             f"{50 + 50 * command.steering:.2f}", f"{100 * command.throttle:.2f}"])
         if info:
@@ -57,6 +62,7 @@ class Recorder:
         (self.path / "summary.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def close(self):
+        self._pool.shutdown()
         if self._raw is not None:
             self._raw.release()
         if self._overlay is not None:
@@ -70,7 +76,7 @@ class AsyncRecorder:
 
     def __init__(self, output, fps, live=False):
         self._recorder = Recorder(output, fps)
-        self._queue = queue.Queue(maxsize=32)
+        self._queue = queue.Queue(maxsize=64)
         self._error = None
         self._live = live
         self.count = 0

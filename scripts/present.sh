@@ -4,11 +4,17 @@
 #   scripts/present.sh --replay-only   no car needed
 #   RACE_CONFIG=config/white_mat.first_lap.json scripts/present.sh
 #                                      steering that finished the first lap
+#   RACE_CONFIG=config/white_mat.60s_run.json scripts/present.sh
+#                                      settings that drove a full 60 s
 cd "$(dirname "$0")/.." || exit 1
 SSID=${CAR_SSID:-WL_FPV_CAR_99122235}
 CONNECTION=${CAR_CONNECTION:-rc-car}
 PORT=${PORT:-8000}
-RUN_SECONDS=${RUN_SECONDS:-61.5}   # includes about 1.5 s of camera start-up
+RUN_SECONDS=${RUN_SECONDS:-60}   # driving time; waiting for the camera is not counted
+if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
+    echo "Port $PORT is in use. The race page is probably already open; use that one, or stop it with Ctrl+C first."
+    exit 1
+fi
 export RACER_WEB_TOKEN=${RACER_WEB_TOKEN:-$(python3 -c 'import secrets; print(secrets.token_hex(16))')}
 
 # Replays runs/drives/best if you have linked one, otherwise the latest run.

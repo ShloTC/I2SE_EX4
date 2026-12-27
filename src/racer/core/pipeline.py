@@ -17,21 +17,24 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
     """
     recorder = None
     started = False
-    start = time.monotonic()
+    start = drive_start = time.monotonic()
     invalid = 0
     held = 0
     consecutive_invalid = 0
     last_valid_command = None
     reason = "end of source"
     try:
+        controller.reset()
         recorder = AsyncRecorder(output, source.fps, live=vehicle is not None)
         while not stop_event.is_set():
-            if seconds is not None and vehicle is not None and time.monotonic() - start >= seconds:
+            if seconds is not None and vehicle is not None and time.monotonic() - drive_start >= seconds:
                 reason = "time limit"
                 break
             frame = source.read()
             if frame is None:
-                if getattr(source, "episode_ended", False):
+                if stop_event.is_set():
+                    reason = "operator stop"
+                elif getattr(source, "episode_ended", False):
                     reason = "simulator episode ended"
                 break
             if seconds is not None and vehicle is None and frame.timestamp >= seconds:
@@ -42,7 +45,8 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                 if delay > 0 and stop_event.wait(delay):
                     break
             lane = detector.detect(frame)
-            command = controller.compute(lane, frame.image.shape[1], frame.image.shape[0])
+            command = controller.compute(lane, frame.image.shape[1], frame.image.shape[0],
+                                         timestamp=frame.timestamp)
             if not lane.valid:
                 invalid += 1
                 consecutive_invalid += 1
@@ -67,6 +71,8 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                     if not started:
                         vehicle.start()
                         started = True
+                        # Waiting for the camera does not use up the time limit.
+                        drive_start = time.monotonic()
                     vehicle.apply(command)
                     last_valid_command = command
             overlay = draw_overlay(frame, lane, command)
