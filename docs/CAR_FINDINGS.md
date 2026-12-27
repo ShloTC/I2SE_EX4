@@ -1,0 +1,45 @@
+# Course car findings
+
+Measured on 27 December 2026 with car `WL_FPV_CAR_99122235` on the white mat.
+"Camera heights" is a relative distance on the floor, not centimetres.
+
+## Result
+
+First complete autonomous lap: about 22 seconds, estimated from the video
+(run `20261227-170535-caf74b`, commit `87b7b08`). One lap only, so
+repeatability is not yet known. Whether the wheels stayed inside the lines for
+the whole lap has not been confirmed.
+
+## Car
+
+| Item | Finding |
+| --- | --- |
+| Network | Open Wi-Fi, car at 172.16.11.1, laptop gets 172.16.11.2 |
+| Camera | 1280x720, about 27 fps, wide angle, horizon near mid-frame |
+| Steering | Byte 9: 128 is straight, lower is left. We now use 0-255. The course example uses only 64-192, which ran wide in bends |
+| Throttle | Byte 10: 128 is stop. Wheels turn from about 132-134 in the air. On the mat 135-138 only creeps, 142 is slow, 146-149 drives |
+| Lost commands | Wheels stop by themselves within 5 seconds (reported as quickly) |
+| Battery | No level reading found. Charge by USB-C with the car switched off |
+
+## Known problems
+
+- The video sometimes freezes for 3-4 seconds. The run then stops safely. Many
+  nearby cars share channel 1, so interference is suspected but not proven.
+- Speed drops in tight bends and probably varies with battery charge.
+- With no track in view the detector still reports a lane in 8 of 275 frames.
+- Edge distances from `racer.analyze` are unreliable in bends.
+- For this car only, `lane_hold_frames` lets it drive through up to 6 frames
+  without a lane. The default is still to stop at once.
+
+## Running it
+
+The laptop needs a second internet connection if you want to stay online.
+
+~~~bash
+nmcli con up rc-car
+.venv/bin/racer car --config config/white_mat.json --car-config config/car.white_mat.json --arm --seconds 60
+.venv/bin/python -m racer.analyze runs/<run>/original.mp4 --config config/white_mat.json
+~~~
+
+Record the camera without driving with `scripts/record_lap.sh`. The files in
+`runs/` may show people and are not committed.
