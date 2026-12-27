@@ -23,6 +23,8 @@ class ControlConfig:
     pursuit_gain: float = 1.3
     line_offset: float = 0.0  # drive this far right of the marking
     axle_back: float = 0.7  # rear axle behind the camera
+    # Extra room on the inside of right bends, where the lane is narrowest.
+    right_bend_offset: float = 0.0
     # Trim the throttle to hold these speeds, in camera heights per second.
     # Needs the pursuit algorithm. Off leaves the fixed throttle.
     speed_hold: bool = False
@@ -36,7 +38,8 @@ class ControlConfig:
         if self.algorithm not in ("image", "pursuit"):
             raise ValueError("Unknown control algorithm")
         if not (0.5 <= self.lookahead <= 6 and 0 < self.pursuit_gain <= 5
-                and -2 <= self.line_offset <= 2 and 0 <= self.axle_back <= 3):
+                and -2 <= self.line_offset <= 2 and 0 <= self.axle_back <= 3
+                and 0 <= self.right_bend_offset <= 1.5):
             raise ValueError("Invalid pursuit settings")
         if not 0 <= self.max_throttle <= 1 or not 0 <= self.turn_slowdown <= 1:
             raise ValueError("Throttle and slowdown must be between 0 and 1")
@@ -126,7 +129,10 @@ class Controller:
         if len(points) < 2:
             return STOP
         config = self.config
-        path = [(x, z + config.axle_back) for x, z in shift_path(points, config.line_offset)]
+        (ax, az), (bx, bz) = points[-2], points[-1]
+        to_right = clamp(math.atan2(bx - ax, bz - az) / math.radians(70), 0.0, 1.0)
+        offset = config.line_offset - config.right_bend_offset * to_right
+        path = [(x, z + config.axle_back) for x, z in shift_path(points, offset)]
         x, z = point_at(path, config.lookahead + config.axle_back)
         curvature = 2 * x / max(0.5, x * x + z * z)
         steering = clamp(config.pursuit_gain * curvature, -1.0, 1.0)

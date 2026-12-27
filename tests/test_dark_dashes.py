@@ -89,3 +89,16 @@ def test_keeps_to_the_dashes_when_an_edge_breaks_up():
     detector = LaneDetector(config)
     detector.detect(Frame(good, 0, 0))
     assert detector.detect(Frame(broken, 1, 0)).centerline[0][0] > W / 2
+
+
+def test_two_dashes_are_enough_only_while_following():
+    image = np.full((H, W, 3), 140, np.uint8)
+    for z in (1.5, 2.33):
+        corners = [floor(s * DASH_WIDTH / 2, q) for q, s in ((z, -1), (z, 1), (z + 0.45, 1), (z + 0.45, -1))]
+        cv2.fillPoly(image, [np.array(corners, np.int32)], (15, 15, 15))
+    detector = LaneDetector(VisionConfig(algorithm="dark_dashes"))
+    assert not detector.detect(Frame(image, 0, 0)).valid
+    assert detector.detect(Frame(mat(), 1, 0)).valid
+    assert detector.detect(Frame(image, 2, 0)).valid
+    detector.detect(Frame(mat(lambda z: 1.2), 3, 0))
+    assert not detector.detect(Frame(image, 40, 0)).valid

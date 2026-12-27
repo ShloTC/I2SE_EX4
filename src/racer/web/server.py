@@ -98,9 +98,9 @@ class RunManager:
         with self._lock:
             image, encoded = self._image, self._preview
         if encoded is None and image is not None:
-            width = min(960, image.shape[1])
+            width = min(640, image.shape[1])
             small = cv2.resize(image, (width, max(1, round(image.shape[0] * width / image.shape[1]))))
-            ok, data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 75])
+            ok, data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 70])
             encoded = data.tobytes() if ok else None
             with self._lock:
                 if self._image is image:

@@ -69,7 +69,7 @@ function show(s){last=s;const run=s.state==='running';$('state').className=s.sta
  gauge(s);map(s.path);
  $('message').textContent=s.error?({'lane lost':'The car stopped because it lost the lane. Put it back on the dashes and start again.'}[s.error]||'The run stopped: '+s.error+'. Check that the car is on and on its Wi-Fi, then start again.'):run?(s.frames?(s.valid?'Following the lane.':'Lane not visible.'):'Connecting to the camera…'):s.frames?'Run finished.':'Press Start driving, or Space to stop at any time.'}
 gauge({});map([]);
-(async function loop(){for(;;){let wait=400;if($('token').value){try{const r=await call('/status');if(r.status===401)$('message').textContent='Wrong access token.';else{const s=await r.json();show(s);if(s.state==='running')wait=40;
+(async function loop(){for(;;){let wait=400;if($('token').value){try{const r=await call('/status');if(r.status===401)$('message').textContent='Wrong access token.';else{const s=await r.json();show(s);if(s.state==='running')wait=90;
  if(s.frames){const p=await call('/preview');if(p.ok){const n=URL.createObjectURL(await p.blob());$('preview').src=n;$('preview').hidden=false;$('empty').hidden=true;if(url){const o=url;setTimeout(()=>URL.revokeObjectURL(o),500)}url=n}}}}catch{$('message').textContent='Lost contact with the laptop program.'}}
  await new Promise(r=>setTimeout(r,wait))}})();
 </script></body></html>

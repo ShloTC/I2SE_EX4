@@ -13,8 +13,9 @@
     "max_throttle": 0.25,
     "turn_slowdown": 0.6,
     "speed_hold": true,
-    "speed_straight": 3.8,
-    "speed_bend": 3.5,
-    "speed_trim_up": 0.35
+    "speed_straight": 4.2,
+    "speed_bend": 3.8,
+    "speed_trim_up": 0.35,
+    "right_bend_offset": 0.3
   }
 }

@@ -10,6 +10,9 @@ import cv2
 from racer.core.models import ControlCommand, Frame, LaneEstimate
 
 
+OVERLAY_WIDTH = 640
+
+
 class Recorder:
     def __init__(self, output: str | Path, fps: float):
         if not 0 < fps < 1000:
@@ -45,9 +48,15 @@ class Recorder:
         if self._size is None:
             self._size = size
             self._raw = self._writer("original.mp4", size)
-            self._overlay = self._writer("overlay.mp4", size)
+            # A smaller overlay takes a quarter of the work. Recording two full
+            # videos slowed a run on the laptop and made the car swerve.
+            scale = min(1.0, OVERLAY_WIDTH / size[0])
+            self._overlay_size = (round(size[0] * scale / 2) * 2, round(size[1] * scale / 2) * 2)
+            self._overlay = self._writer("overlay.mp4", self._overlay_size)
         if size != self._size:
             raise ValueError("Video dimensions changed during recording")
+        if self._overlay_size != size:
+            overlay = cv2.resize(overlay, self._overlay_size, interpolation=cv2.INTER_AREA)
         pending = self._pool.submit(self._overlay.write, overlay)
         self._raw.write(frame.image)
         pending.result()

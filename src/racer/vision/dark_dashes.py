@@ -124,8 +124,13 @@ def link_dashes(dashes, size, previous=None):
 def detect_dark_dashes(image, config, previous=None):
     dashes, (w, h) = find_dashes(image, config)
     chain = link_dashes(dashes, (w, h), previous)
+    following = False
     if previous is not None and len(chain) < MIN_DASHES:
-        chain = link_dashes(dashes, (w, h))  # nothing near the old path
+        # Two dashes are enough if they lie where the line just was.
+        floor = np.asarray(to_floor([dashes[i] for i in chain], w, h))
+        following = len(chain) == 2 and distance_to_path(floor, np.asarray(previous)).max() < 0.6
+        if not following:
+            chain = link_dashes(dashes, (w, h))  # nothing near the old path
     if len(chain) < 2:
         return LaneEstimate([], 0.0, False)
     points = [dashes[i] for i in chain]
@@ -144,5 +149,5 @@ def detect_dark_dashes(image, config, previous=None):
         if 0 <= x < w:
             result.append((x * image.shape[1] / w, y * image.shape[0] / h))
     confidence = min(1.0, len(chain) / 5)
-    valid = len(chain) >= MIN_DASHES and len(result) >= 2 and confidence >= config.min_confidence
+    valid = len(result) >= 2 and (following or len(chain) >= MIN_DASHES and confidence >= config.min_confidence)
     return LaneEstimate(result, confidence, valid)

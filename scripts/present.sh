@@ -6,6 +6,8 @@
 #                                      steering that finished the first lap
 #   RACE_CONFIG=config/white_mat.60s_run.json scripts/present.sh
 #                                      settings that drove a full 60 s
+#   RACE_CONFIG=config/white_mat.16s_lap.json scripts/present.sh
+#                                      settings of the fastest lap (16.9 s)
 cd "$(dirname "$0")/.." || exit 1
 SSID=${CAR_SSID:-WL_FPV_CAR_99122235}
 CONNECTION=${CAR_CONNECTION:-rc-car}
@@ -16,6 +18,10 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then
     exit 1
 fi
 export RACER_WEB_TOKEN=${RACER_WEB_TOKEN:-$(python3 -c 'import secrets; print(secrets.token_hex(16))')}
+
+# A nearly empty laptop slows down mid-run, and then the car swerves.
+charge=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1)
+[[ $charge && $charge -lt 25 ]] && echo "WARNING: laptop battery is at $charge%. Keep it plugged in and charge it before racing."
 
 # Replays runs/drives/best if you have linked one, otherwise the latest run.
 replay=${REPLAY:-$(ls -d runs/drives/best/original.mp4 runs/drives/2*/original.mp4 2>/dev/null | { read -r first; last=$first; while read -r x; do last=$x; done; [[ $first == *best* ]] && echo "$first" || echo "$last"; })}

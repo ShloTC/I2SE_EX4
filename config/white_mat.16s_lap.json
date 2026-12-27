@@ -1,0 +1,20 @@
+{
+  "vision": {
+    "algorithm": "dark_dashes",
+    "top": 0.61,
+    "bottom": 0.97,
+    "dark_contrast": 35
+  },
+  "control": {
+    "algorithm": "pursuit",
+    "lookahead": 3.2,
+    "pursuit_gain": 3.5,
+    "line_offset": 0.0,
+    "max_throttle": 0.25,
+    "turn_slowdown": 0.6,
+    "speed_hold": true,
+    "speed_straight": 3.8,
+    "speed_bend": 3.5,
+    "speed_trim_up": 0.35
+  }
+}

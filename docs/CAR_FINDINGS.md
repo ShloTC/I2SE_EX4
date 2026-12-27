@@ -19,13 +19,20 @@ Run `20261227-172221-2d31f3` (commit `b537948`, tag `drove-60s`) then drove the
 full 60 seconds: laps of 20.3 and 25.3 seconds and part of a third. It cut over
 the inside line in left bends and slowed by 38% in bends on the second lap.
 
+Run `20261227-174353-e961bc` (commit `4af534f`) had the fastest lap so far, 16.9
+seconds, then swerved off the start straight at 35 seconds. Video kept arriving
+at 25 frames per second, but after 20 seconds the laptop processed only 14-15 of
+them. Its battery read 6% shortly afterwards. In the right bend the car ran
+1.2-1.4 camera heights from the dashes, about where the edge line is.
+
 Changes since then, not yet tried on the car:
 
-- Video decoding on one thread and sending commands at once. In a local test
-  this cut our part of the delay from about 190 to 55 ms.
-- Speed hold: throttle is trimmed to keep speed steady, up to byte 151.
-- `line_offset` 0 and `lookahead` 3.2, tuned for delays of 0.12-0.26 s.
-- One second of steady video, with retries, is required before driving off.
+- The overlay video is 640 pixels wide and the page updates less often. Recording
+  two full-size videos took 34 ms of each 40 ms frame.
+- `right_bend_offset` gives right bends more room.
+- Two dashes are enough while already following the line.
+- Speed targets raised to 4.2 on straights and 3.8 in bends.
+- `scripts/present.sh` warns when the laptop battery is low.
 
 ## Car
 
