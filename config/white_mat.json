@@ -1,0 +1,9 @@
+{
+  "vision": {
+    "algorithm": "dark_dashes",
+    "top": 0.61,
+    "bottom": 0.90,
+    "dark_contrast": 35
+  },
+  "control": {}
+}

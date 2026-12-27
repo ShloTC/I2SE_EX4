@@ -1,0 +1,66 @@
+import cv2
+import numpy as np
+import pytest
+
+from racer.core.models import Frame
+from racer.vision.dark_dashes import DASH_WIDTH, FOCAL, HORIZON
+from racer.vision.lane_detector import LaneDetector, VisionConfig
+
+W, H = 1280, 720
+
+
+def floor(x, z):
+    """Project a floor point, in camera heights, into the image."""
+    depth = FOCAL * W / z
+    return W / 2 + x * depth, HORIZON * H + depth
+
+
+def mat(centre=lambda z: 0.0, dashes=True, edges=True, glare=False):
+    image = np.full((H, W, 3), 140, np.uint8)
+    if edges:
+        for side in (-1.8, 1.8):
+            points = [floor(centre(z) + side, z) for z in np.linspace(1.0, 7, 60)]
+            cv2.polylines(image, [np.array(points, np.int32)], False, (15, 15, 15), 8)
+    if dashes:
+        for z in np.arange(1.3, 6.5, 0.83):
+            half = DASH_WIDTH / 2
+            corners = [floor(centre(q) + s * half, q) for q, s in
+                       ((z, -1), (z, 1), (z + 0.45, 1), (z + 0.45, -1))]
+            cv2.fillPoly(image, [np.array(corners, np.int32)], (15, 15, 15))
+    if glare:
+        for x in (430, 480, 530, 615):
+            cv2.line(image, (x, 440), (x, 660), (250, 250, 250), 14)
+    return image
+
+
+def detect(image):
+    return LaneDetector(VisionConfig(algorithm="dark_dashes")).detect(Frame(image, 0, 0))
+
+
+@pytest.mark.parametrize("offset", [-0.6, 0.0, 0.6])
+def test_follows_dashes_between_solid_edges_and_glare(offset):
+    lane = detect(mat(lambda z: offset, glare=True))
+    assert lane.valid
+    x, y = lane.centerline[0]
+    assert x == pytest.approx(W / 2 + offset * (y - HORIZON * H), abs=15)
+
+
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_follows_a_curve(direction):
+    lane = detect(mat(lambda z: direction * 0.08 * z ** 2))
+    assert lane.valid
+    assert direction * (lane.centerline[-1][0] - W / 2) > 10
+
+
+def test_solid_edges_alone_are_not_a_lane():
+    assert not detect(mat(dashes=False)).valid
+
+
+def test_blank_and_dark_frames_are_invalid():
+    assert not detect(mat(dashes=False, edges=False)).valid
+    assert not detect(np.zeros((H, W, 3), np.uint8)).valid
+
+
+def test_invalid_contrast():
+    with pytest.raises(ValueError):
+        VisionConfig(dark_contrast=0)

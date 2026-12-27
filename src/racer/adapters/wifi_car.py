@@ -26,6 +26,9 @@ class CarConfig:
     steering_right: int = 192
     throttle_stop: int = 128
     throttle_forward: int = 138
+    # Lowest byte that turns the wheels. Any forward command starts here.
+    # None keeps a plain linear scale from throttle_stop.
+    throttle_start: int | None = None
     command_timeout: float = 0.35
     frame_timeout: float = 0.5
     safety_confirmed: bool = False
@@ -35,6 +38,11 @@ class CarConfig:
                       self.throttle_stop, self.throttle_forward):
             if type(value) is not int or not 0 <= value <= 255:
                 raise ValueError("Car control values must be bytes")
+        if self.throttle_start is not None:
+            low, high = sorted((self.throttle_stop, self.throttle_forward))
+            if (type(self.throttle_start) is not int or not low <= self.throttle_start <= high
+                    or self.throttle_start == self.throttle_stop):
+                raise ValueError("Throttle start must lie between stop and forward")
         if not 1 <= self.port <= 65535:
             raise ValueError("Invalid UDP port")
         if not self.stream.startswith("rtsp://"):
@@ -53,7 +61,10 @@ def packet_for(command: ControlCommand, config: CarConfig) -> bytes:
     center = config.steering_center
     endpoint = config.steering_right if command.steering >= 0 else config.steering_left
     steering = round(center + abs(command.steering) * (endpoint - center))
-    throttle = round(config.throttle_stop + command.throttle * (config.throttle_forward - config.throttle_stop))
+    start = config.throttle_stop
+    if command.throttle > 0 and config.throttle_start is not None:
+        start = config.throttle_start
+    throttle = round(start + command.throttle * (config.throttle_forward - start))
     # Fixed header and checksum layout from the course's car example.
     packet = bytearray.fromhex("ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99")
     packet[9], packet[10] = steering, throttle

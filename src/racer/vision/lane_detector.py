@@ -22,6 +22,8 @@ class VisionConfig:
     # Optional per-frame increase above the road's median saturation.
     adaptive_saturation_margin: int | None = None
     algorithm: str = "bands"
+    # dark_dashes only: how much darker than the mat a dash must be (0-255).
+    dark_contrast: int = 35
 
     def __post_init__(self):
         if not 0 <= self.top < self.bottom < 1 or self.bands < 3:
@@ -36,8 +38,10 @@ class VisionConfig:
             type(self.adaptive_saturation_margin) is int and 0 <= self.adaptive_saturation_margin <= 255
         ):
             raise ValueError("Adaptive saturation margin must be an integer from 0 to 255")
-        if self.algorithm not in ("bands", "yellow_divider"):
+        if self.algorithm not in ("bands", "yellow_divider", "dark_dashes"):
             raise ValueError("Unknown lane detection algorithm")
+        if type(self.dark_contrast) is not int or not 1 <= self.dark_contrast <= 254:
+            raise ValueError("Dark contrast must be an integer from 1 to 254")
         for low, high in self.hsv_ranges:
             if len(low) != 3 or len(high) != 3 or any(
                 not 0 <= a <= b <= limit for a, b, limit in zip(low, high, (179, 255, 255))
@@ -69,6 +73,9 @@ class LaneDetector:
         if self.config.algorithm == "yellow_divider":
             from racer.vision.yellow_divider import detect_yellow_divider
             return detect_yellow_divider(image, self.config)
+        if self.config.algorithm == "dark_dashes":
+            from racer.vision.dark_dashes import detect_dark_dashes
+            return detect_dark_dashes(image, self.config)
         height, width = image.shape[:2]
         # Work at a fixed width so thresholds behave similarly at different resolutions.
         small = cv2.resize(image, (640, max(20, round(height * 640 / width))))

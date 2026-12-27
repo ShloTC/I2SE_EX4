@@ -1,0 +1,14 @@
+{
+  "host": "172.16.11.1",
+  "port": 23458,
+  "stream": "rtsp://172.16.11.1/live/ch00_1",
+  "steering_center": 128,
+  "steering_left": 64,
+  "steering_right": 192,
+  "throttle_stop": 128,
+  "throttle_start": 134,
+  "throttle_forward": 138,
+  "command_timeout": 0.35,
+  "frame_timeout": 0.5,
+  "safety_confirmed": false
+}
