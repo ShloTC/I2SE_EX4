@@ -111,3 +111,14 @@ def test_dashes_on_a_dark_floor_are_ignored():
         assert LaneDetector(config).detect(Frame(dark, 0, 0)).valid is found
     config = VisionConfig(algorithm="dark_dashes", min_surface=90)
     assert LaneDetector(config).detect(Frame(mat(), 0, 0)).valid
+
+
+def test_long_dashes_need_a_longer_limit():
+    image = np.full((H, W, 3), 160, np.uint8)
+    for z in np.arange(1.2, 6, 1.7):
+        corners = [floor(s * DASH_WIDTH / 2, q) for q, s in ((z, -1), (z, 1), (z + 1.2, 1), (z + 1.2, -1))]
+        cv2.fillPoly(image, [np.array(corners, np.int32)], (15, 15, 15))
+    frame = Frame(image, 0, 0)
+    assert not LaneDetector(VisionConfig(algorithm="dark_dashes")).detect(frame).valid
+    lane = LaneDetector(VisionConfig(algorithm="dark_dashes", max_dash=1.7)).detect(frame)
+    assert lane.valid and abs(lane.centerline[0][0] - W / 2) < 15

@@ -64,3 +64,12 @@ def test_right_bends_get_extra_room_but_left_bends_do_not():
     right, left = floor_lane(bend), floor_lane([(-x, z) for x, z in bend])
     assert roomy.compute(right, 1280, 720).steering < plain.compute(right, 1280, 720).steering
     assert roomy.compute(left, 1280, 720) == plain.compute(left, 1280, 720)
+
+
+def test_left_bends_get_extra_room_but_right_bends_do_not():
+    plain = Controller(ControlConfig(algorithm="pursuit", pursuit_gain=1.0))
+    roomy = Controller(ControlConfig(algorithm="pursuit", pursuit_gain=1.0, left_bend_offset=0.3))
+    bend = [(0, 1.5), (0.2, 2.4), (0.8, 3.1), (1.6, 3.5)]
+    right, left = floor_lane(bend), floor_lane([(-x, z) for x, z in bend])
+    assert roomy.compute(left, 1280, 720).steering > plain.compute(left, 1280, 720).steering
+    assert roomy.compute(right, 1280, 720) == plain.compute(right, 1280, 720)

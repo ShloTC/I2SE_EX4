@@ -34,6 +34,11 @@ Changes since then, not yet tried on the car:
 - Speed targets raised to 4.2 on straights and 3.8 in bends.
 - `scripts/present.sh` warns when the laptop battery is low.
 
+Runs `20261227-181119-1c8fc0` and `20261227-181955-134640` each drove the full 60
+seconds without losing the lane, but stayed close to the edge. The car sat left of
+the dashes for most of the lap, inside the left bends. `left_bend_offset` 0.3 now
+gives left bends the same room as right ones. Not yet tried on the car.
+
 ## Hill map
 
 Seven short runs on a sloped mat with blue lines, the longest 18 seconds. The

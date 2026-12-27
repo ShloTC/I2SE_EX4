@@ -57,7 +57,7 @@ def find_dashes(image, config):
         along = FOCAL * w / depth.mean() ** 2
         side = abs(outline[:, 0].mean() - w / 2) / (w / 2)
         if not (0.05 <= short <= 0.40 + (1 + side) * along
-                and 0.15 <= long <= 0.90 + (2 + 4 * side) * along + across):
+                and 0.15 <= long <= config.max_dash + (2 + 4 * side) * along + across):
             continue
         if area < 0.4 * cv2.contourArea(cv2.convexHull(contour)):
             continue
