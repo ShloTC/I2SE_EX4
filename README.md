@@ -1,19 +1,73 @@
 # The Amazing Race
 
-An autonomous RC racing project for Assignment 4. The system reads the front camera, estimates a path from the track markings, and sends steering and throttle commands to a simulator or the course car. It can also analyze a video without driving a vehicle.
+**A toy car, one camera, and a track it has to follow by itself.**
+
+The car sends its camera picture to a laptop. The laptop finds the dashed line, works out
+where to steer, and sends the command back, about 25 times a second.
+
+[![The car driving a lap of the white mat, filmed from above](docs/media/final_run.gif)](docs/media/final_run_phone.mp4)
+
+*One lap of our final run, at double speed.*
+
+### [▶ Watch the full run](docs/media/final_run_phone.mp4) &nbsp;·&nbsp; [▶ See what the car saw](docs/media/final_run.mp4)
 
 ## Results
+In the final run the car drove for the full **60 seconds** and never lost the line.
 
-The final white-mat run lasted 60 seconds. The race page counted three laps of 17.1, 18.2 and 19.0 seconds. the car stayed close to the edge. See [car findings](docs/CAR_FINDINGS.md) for earlier runs, limitations and the distinction between lane detection and staying inside the physical lane.
+| Lap 1 | Lap 2 | Lap 3 | Average |
+|---:|---:|---:|---:|
+| **17.1 s** | 18.2 s | 19.0 s | 18.1 s |
 
-- [Final run replay](docs/media/final_run.mp4)
-- [Final run filmed on a phone](docs/media/final_run_phone.mp4)
+Our first full lap, earlier the same day, took about 22 seconds.
 
-## Setup
+**Still to improve:** it runs a little close to the inside edge in left bends.
 
-Use Python 3.12 or newer. From the repository root, create a virtual environment and install the project and test dependencies.
+## How it drives
+```mermaid
+flowchart LR
+  C["Car camera"] -->|"picture, over Wi-Fi"| F["Find the dashes"]
+  F --> A["Aim at a point ahead"]
+  A --> S["Set the speed"]
+  S -->|"steering and throttle"| C
+```
 
-### Windows PowerShell
+1. **Find the dashes.** It looks for dark marks of the right size on a bright mat and joins them into a path.
+2. **Aim ahead.** It steers towards a point further along that path, like looking up the road
+   instead of at your feet. This is called *pure pursuit*.
+3. **Set the speed.** It judges its speed from how fast the dashes go by, and slows for bends.
+
+There's no trained model: every step is a rule we can read, test and tune. If it loses the line
+for more than a few frames, it stops.
+
+## The race page
+Start, stop and follow a run from the browser:
+
+![The race page: camera view with the detected line, time left, lap times and a large Stop button](docs/media/race_page.png)
+
+**Space** or **Esc** stops the car. The page also counts laps and can replay a recorded run.
+
+## Run it
+You need **Python 3.12+**. You don't need the car to run the tests or try a video.
+
+```bash
+git clone https://github.com/ShloTC/I2SE_EX4
+cd I2SE_EX4
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev]'
+
+# run the tests (a few seconds)
+python -m pytest -q
+
+# find the line in a video filmed from the car
+python -m racer video --video path/to/input.mp4 --config config/white_mat.json
+```
+
+The last command saves a video with the line drawn on it in a new folder under `runs/`. For a clip
+to try, see the [course videos](https://drive.google.com/drive/folders/1zMIV-rVv_wuREcIlwvaJFOS4YzLVBvpX).
+Each track needs its own settings, and these are for the white mat.
+
+<details>
+<summary><b>On Windows</b></summary>
 
 ```powershell
 py -3.12 -m venv .venv
@@ -21,95 +75,115 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-If your installed Python is newer than 3.12, use that interpreter to create the environment. The commands below use `python` from an activated environment. On Windows you can instead use `.\.venv\Scripts\python.exe`.
+In the other commands, use `.\.venv\Scripts\python.exe` instead of `python`.
 
-### Linux or macOS
+</details>
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-python -m pytest -q
-```
+<details>
+<summary><b>What a run saves</b></summary>
 
-The simulator is optional. Install `.[sim]` with Git available if you need Donkey Car integration. Running the simulator also requires a compatible simulator executable and environment.
+| File | What's in it |
+|---|---|
+| `original.mp4` | The camera picture |
+| `overlay.mp4` | The same, with the detected line and commands drawn on it |
+| `commands.csv` | Steering and throttle for each frame. `speed` is the throttle sent, in percent, not the car's real speed |
+| `telemetry.csv` | Measurements from the simulator, when there are any |
+| `summary.json` | Number of frames, duration and why the run ended |
 
-## Run on a video
+</details>
 
-This reads a local video and saves results under `runs/`. Replace the example path with a real video file.
+## Drive the car
+> **Before the first drive,** check steering, stop and throttle with the wheels off the ground.
+> Keep a hand near the car: if the Wi-Fi drops, it can take a few seconds to stop.
 
-```bash
-python -m racer video --video path/to/input.mp4 --config config/white_mat.json
-```
-
-The output folder contains `original.mp4`, `overlay.mp4`, `commands.csv`, `telemetry.csv` and `summary.json`. The overlay is downscaled to at most 640 pixels wide. The CSV `speed` column is commanded throttle in percent, not measured vehicle speed.
-
-## Run in Donkey Car
-
-```bash
-python -m pip install '.[sim]'
-python -m racer sim --exe /path/to/donkey_sim --config config/sim.example.json --seconds 60
-```
-
-Replace the executable path for your system. `--env` can select another installed Gymnasium environment. The example configuration targets a yellow divider. See [simulation review](docs/SIMULATION_REVIEW.md) for setup and limitations.
-
-## Run the physical car
-
-Connect the laptop to the car's Wi-Fi. Check the camera, steering direction, neutral, stop behavior and configured throttle on a controlled track before arming. Keep a physical cutoff accessible. The white-mat configuration contains settings for the tested car and mat. Review them before using another car or track.
-
-```bash
-python -m racer car --config config/white_mat.json --car-config config/car.white_mat.json --arm --seconds 60
-```
-
-`--arm` and `safety_confirmed` in the car configuration are both required. The adapter sends neutral commands on a detected timeout, but the car's response to a lost connection can be delayed. Stop the run with Ctrl+C and be ready to switch the car off.
-
-## Race page
-
-On Linux, `scripts/present.sh` joins the configured car Wi-Fi profile and opens the race page. It expects NetworkManager (`nmcli`), `ip`, `ping`, a browser opener and a virtual environment at `.venv`. Plug in the laptop for a long run.
+On Linux, switch the car on, plug the laptop in and run:
 
 ```bash
 scripts/present.sh
 ```
 
-The page shows the camera overlay, commands, processed frame rate and lap times. Press **Start driving** to begin and **Stop** to request a stop. A replay is available when a recorded `original.mp4` is found or supplied with `REPLAY`. `--replay-only` skips the Wi-Fi join; the page is still configured with a car drive option, so use Replay for a non-driving demo.
+It joins the car's Wi-Fi and opens the race page. Put the car on the dashes and press **Start driving**.
 
-The server binds to `127.0.0.1` by default. For a manual Windows launch, generate a private token and start the page after verifying the car settings.
+<details>
+<summary><b>On Windows, or without the script</b></summary>
 
-~~~powershell
+Join the car's Wi-Fi first. To open the race page from PowerShell:
+
+```powershell
 $env:RACER_WEB_TOKEN = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(16))"
+$env:RACER_WEB_TOKEN
 .\.venv\Scripts\python.exe -m racer serve --serve-mode car --arm --config config/white_mat.json --car-config config/car.white_mat.json --seconds 60
-~~~
-
-Open `http://127.0.0.1:8000` and enter the token from `$env:RACER_WEB_TOKEN` when prompted. Starting the server alone does not start driving. A phone needs network access to the laptop and an explicitly configured `--host` address. Use a trusted network and keep the token private.
-
-## Project layout
-
-```text
-src/racer/
-  adapters/   Video, Donkey and Wi-Fi car connections
-  control/    Steering, pursuit and optional visual speed hold
-  core/       Shared types, processing loop and recovery
-  vision/     Marking detection, overlays and lap detection
-  recording/  Video and CSV recording
-  web/        Race page and run manager
-config/       Track and car settings
-scripts/      Presentation and recording helpers
-tests/        Automated checks
-docs/         Design, evaluation and run findings
 ```
 
-## Documentation
+Open `http://127.0.0.1:8000` and paste in the token it printed. The car doesn't move until you press Start.
 
-- [Requirements](docs/SRS.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Simulation review](docs/SIMULATION_REVIEW.md)
-- [Tuning and benchmarks](docs/TRAINING_BENCHMARK.md)
-- [Test plan](docs/TEST_PLAN.md)
-- [Car findings](docs/CAR_FINDINGS.md)
+To drive without the page:
 
-## Course resources
+```bash
+python -m racer car --config config/white_mat.json --car-config config/car.white_mat.json --arm --seconds 60
+```
 
-- [Assignment 4](https://docs.google.com/document/d/14_jicoe6Cy0URttLHZS8wWPrPN0YX39p/edit)
-- [Course FPV videos](https://drive.google.com/drive/folders/1zMIV-rVv_wuREcIlwvaJFOS4YzLVBvpX)
-- [Course RC control example](https://github.com/naomital/my-car-control/tree/master)
-- [Donkey simulator guide](https://docs.donkeycar.com/guide/deep_learning/simulator/)
+**This one starts driving as soon as it sees the line.** Stop it with Ctrl+C.
+
+</details>
+
+<details>
+<summary><b>Other tracks</b></summary>
+
+- **Hill map:** `RACE_CONFIG=config/hill.json CAR_SETTINGS=config/car.hill.json scripts/present.sh`.
+  The car can back up when a corner is too tight. It hasn't completed a lap here.
+- **Pink map:** `RACE_CONFIG=config/pink.json scripts/present.sh`. It finds the dashes in our
+  recordings, but we haven't driven it with these settings.
+
+</details>
+
+<details>
+<summary><b>In the Donkey Car simulator</b></summary>
+
+```bash
+pip install '.[sim]'
+python -m racer sim --exe /path/to/donkey_sim --config config/sim.example.json --seconds 60
+```
+
+You need the simulator program and Git installed. See the [simulation review](docs/SIMULATION_REVIEW.md).
+
+</details>
+
+## What we learned on the track
+- **It followed people's shoes.** On another map the car left the mat and chased dark shoes across the
+  floor. It now ignores marks that aren't on a bright surface.
+- **Recording slowed the driving.** Saving two full-size videos took 34 of the 40 milliseconds we have
+  for each frame. We made one of them smaller.
+- **Steering is late.** A command takes about a quarter of a second to act, so the car has to aim ahead.
+
+The measurements are in [car findings](docs/CAR_FINDINGS.md).
+
+## Documents
+- **[Requirements (SRS)](docs/SRS.md):** what it must do
+- **[Architecture](docs/ARCHITECTURE.md):** the parts and how they fit together
+- **[Test plan](docs/TEST_PLAN.md):** what the tests cover, and the checks on the real car
+- **[Tuning and benchmarks](docs/TRAINING_BENCHMARK.md):** how to tune and measure it
+- **[Simulation review](docs/SIMULATION_REVIEW.md):** using the simulator, and its limits
+- **[Car findings](docs/CAR_FINDINGS.md):** every run, and what we measured on the car
+
+Course material: [the brief](https://docs.google.com/document/d/14_jicoe6Cy0URttLHZS8wWPrPN0YX39p/edit) ·
+[car control example](https://github.com/naomital/my-car-control/tree/master) ·
+[Donkey simulator guide](https://docs.donkeycar.com/guide/deep_learning/simulator/)
+
+<details>
+<summary><b>Where the code is</b></summary>
+
+- `src/racer/vision/`: finds the line, counts laps and draws the overlay
+- `src/racer/control/`: steering and speed
+- `src/racer/core/`: the main loop, and backing up when stuck
+- `src/racer/adapters/`: connections to the car, the simulator and video files
+- `src/racer/recording/`: saves each run
+- `src/racer/web/`: the race page
+- `config/`: settings for each track and car
+- `scripts/`: opening the race page and recording laps
+- `tests/`: the test suite
+
+</details>
+
+---
+Introduction to Software Engineering, Exercise 4.
