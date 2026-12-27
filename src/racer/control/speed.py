@@ -14,6 +14,8 @@ MIN_SPEED = 0.6      # slower than this counts as stopped, stuck or held
 MAX_SPEED = 6.0
 MAX_MISMATCH = 0.2
 STUCK_TRIM = 0.125   # one car throttle byte
+FAST_WINDOW = 0.1    # seconds, to notice a surge quickly
+SURGE_MARGIN = 0.3   # speed above the target before easing off at once
 LOST_AFTER = 0.35    # seconds without a lane before starting again
 AXLE = 0.7           # rear axle behind the camera
 SHIFTS = np.arange(-0.04, 0.42, 0.01)
@@ -49,19 +51,43 @@ def forward_step(previous, current):
 class SpeedHold:
     """Slow, bounded throttle trim. Must be reset between runs."""
 
-    def __init__(self, straight, bend, gain, trim_down, trim_up):
+    def __init__(self, straight, bend, gain, trim_down, trim_up, ease_off=0.0):
         self.straight, self.bend, self.gain = straight, bend, gain
         self.trim_down, self.trim_up = trim_down, trim_up
+        self.ease_off = ease_off  # most throttle to take away during a surge
         self.reset()
 
     def reset(self):
         self.trim = 0.0
-        self.speed = None
+        self.speed = self.fast_speed = None
+        self._eased = 0.0
         self._points = self._time = self._measured = None
         self._sums = [0.0, 0.0, 0.0]  # distance, time, target * time
 
     def update(self, points, bend, now):
         """Return the trim for this frame. bend is 0 on a straight, 1 at most."""
+        before = self._time
+        trim = self._update(points, bend, now)
+        if self.ease_off > 0 and before is not None and self._time is not None:
+            self._ease(bend, self._time - before)
+            trim = self.trim
+        return trim - self._eased
+
+    def _ease(self, bend, dt):
+        """Leaving a slow climb, the slow trim is too high: drop it at once."""
+        if not 0 < dt <= LOST_AFTER:
+            self._eased = 0.0
+            return
+        target = self.straight + (self.bend - self.straight) * bend
+        over = self.fast_speed - target if self.fast_speed is not None else 0.0
+        if over > SURGE_MARGIN:
+            self._eased = min(self.ease_off, self._eased + 6 * min(over, 2.0) * dt)
+            if self.trim > 0:
+                self.trim *= math.exp(-dt / 0.05)
+        else:
+            self._eased = max(0.0, self._eased - 1.5 * dt)
+
+    def _update(self, points, bend, now):
         if not math.isfinite(now):
             return self.trim
         last, before = self._time, self._points
@@ -75,6 +101,12 @@ class SpeedHold:
             return self.trim
         dt = now - last
         step = forward_step(before, points) if 0 < dt <= MAX_GAP else None
+        if step is not None and step / dt <= 12:
+            share = 1 - math.exp(-dt / FAST_WINDOW)
+            old = self.fast_speed
+            self.fast_speed = step / dt if old is None else old + share * (step / dt - old)
+        elif step is None and now - self._measured > FAST_WINDOW:
+            self.fast_speed = None
         if step is not None:
             keep = math.exp(-dt / WINDOW)
             target = self.straight + (self.bend - self.straight) * bend

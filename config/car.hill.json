@@ -6,11 +6,11 @@
   "steering_left": 0,
   "steering_right": 255,
   "throttle_stop": 128,
-  "throttle_start": 146,
+  "throttle_start": 142,
   "throttle_forward": 154,
   "command_timeout": 0.35,
   "frame_timeout": 0.5,
   "lane_hold_frames": 8,
-  "throttle_reverse": 118,
+  "throttle_reverse": 108,
   "safety_confirmed": true
 }

@@ -11,12 +11,13 @@
     "lookahead": 3.2,
     "pursuit_gain": 3.5,
     "line_offset": 0.0,
-    "max_throttle": 0.25,
-    "turn_slowdown": 0.6,
+    "max_throttle": 0.5,
+    "turn_slowdown": 0.17,
     "speed_hold": true,
     "speed_straight": 3.8,
     "speed_bend": 3.2,
-    "speed_trim_up": 0.35,
-    "right_bend_offset": 0.3
+    "speed_trim_up": 0.2,
+    "right_bend_offset": 0.3,
+    "speed_ease_off": 0.4
   }
 }

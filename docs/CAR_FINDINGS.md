@@ -44,6 +44,14 @@ followed shoes on the floor. `min_surface` now rejects marks on a dark floor.
 in a hard turn. Reversing is untested on the car: run `scripts/test_reverse.py`
 with the wheels off the ground first.
 
+Run `20261227-180547-37fcc0` lost the lane at 13 seconds. Two causes were found:
+
+- Speed hold raised the throttle from byte 147 to 150 during a slow climb. When
+  the climb ended the speed went from about 1 to over 6, just before a sharp
+  corner. The same happened in `20261227-175904-d30162`. `speed_ease_off` now
+  drops the throttle quickly, to byte 143 if needed.
+- Reversing at byte 118 hardly moved the car. It is now 108, untested.
+
 In the model, softer steering on straights and predicting the steering delay did
 not reduce weaving.
 

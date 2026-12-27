@@ -33,6 +33,7 @@ class ControlConfig:
     speed_gain: float = 0.08
     speed_trim_down: float = 0.1
     speed_trim_up: float = 0.35
+    speed_ease_off: float = 0.0  # throttle to drop at once when far too fast
 
     def __post_init__(self):
         if self.algorithm not in ("image", "pursuit"):
@@ -48,7 +49,8 @@ class ControlConfig:
         if type(self.speed_hold) is not bool:
             raise ValueError("Speed hold must be true or false")
         if not (0.6 < self.speed_bend <= self.speed_straight <= 5 and 0 <= self.speed_gain <= 0.3
-                and 0 <= self.speed_trim_down <= 0.5 and 0 <= self.speed_trim_up <= 0.5):
+                and 0 <= self.speed_trim_down <= 0.5 and 0 <= self.speed_trim_up <= 0.5
+                and 0 <= self.speed_ease_off <= 0.6):
             raise ValueError("Invalid speed settings")
 
 
@@ -88,7 +90,7 @@ class Controller:
         self.speed_hold = None
         if c.speed_hold and c.algorithm == "pursuit":
             self.speed_hold = SpeedHold(c.speed_straight, c.speed_bend, c.speed_gain,
-                                        c.speed_trim_down, c.speed_trim_up)
+                                        c.speed_trim_down, c.speed_trim_up, c.speed_ease_off)
 
     def reset(self):
         """Forget the previous run."""
