@@ -6,8 +6,8 @@
   "steering_left": 64,
   "steering_right": 192,
   "throttle_stop": 128,
-  "throttle_start": 134,
-  "throttle_forward": 138,
+  "throttle_start": 144,
+  "throttle_forward": 154,
   "command_timeout": 0.35,
   "frame_timeout": 0.5,
   "safety_confirmed": true
