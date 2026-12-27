@@ -42,7 +42,7 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                 if delay > 0 and stop_event.wait(delay):
                     break
             lane = detector.detect(frame)
-            command = controller.compute(lane, frame.image.shape[1])
+            command = controller.compute(lane, frame.image.shape[1], frame.image.shape[0])
             if not lane.valid:
                 invalid += 1
                 consecutive_invalid += 1
@@ -73,7 +73,7 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
             # The command and telemetry belong to the frame before the next step.
             recorder.write(frame, overlay, command, lane, info)
             if on_frame:
-                on_frame(overlay, recorder.count, lane.valid)
+                on_frame(overlay, recorder.count, lane.valid, frame=frame, lane=lane, command=command)
             if reason == "lane lost":
                 break
         else:

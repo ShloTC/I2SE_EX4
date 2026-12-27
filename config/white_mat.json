@@ -6,7 +6,11 @@
     "dark_contrast": 35
   },
   "control": {
-    "position_gain": 1.3,
-    "heading_gain": 1.0
+    "algorithm": "pursuit",
+    "lookahead": 2.8,
+    "pursuit_gain": 1.9,
+    "line_offset": -0.1,
+    "max_throttle": 0.4,
+    "turn_slowdown": 0.9
   }
 }

@@ -7,8 +7,9 @@ Measured on 27 December 2026 with car `WL_FPV_CAR_99122235` on the white mat.
 
 First complete autonomous lap: about 22 seconds, estimated from the video
 (run `20261227-170535-caf74b`, commit `87b7b08`). One lap only, so
-repeatability is not yet known. Whether the wheels stayed inside the lines for
-the whole lap has not been confirmed.
+repeatability is not yet known. The car left the lane in the tight corners. It
+turned in too early and steering takes about 0.26 seconds to act. The `pursuit`
+controller was added to fix this and has only been tested in a simple model.
 
 ## Car
 
@@ -34,6 +35,9 @@ the whole lap has not been confirmed.
 ## Running it
 
 The laptop needs a second internet connection if you want to stay online.
+
+For the presentation page, run `scripts/present.sh`, or
+`scripts/present.sh --replay-only` without the car. By hand:
 
 ~~~bash
 nmcli con up rc-car

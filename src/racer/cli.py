@@ -54,6 +54,7 @@ def main(argv=None):
     parser.add_argument("--seconds", type=float, default=None)
     parser.add_argument("--realtime", action="store_true", help="Pace video playback to source timestamps")
     parser.add_argument("--serve-mode", choices=["video", "sim", "car"], default="video")
+    parser.add_argument("--replay", help="Recorded video the web page can replay")
     parser.add_argument("--host", default="127.0.0.1", help="Web bind address")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
@@ -67,9 +68,14 @@ def main(argv=None):
     try:
         run = make_run(args, mode)
         if args.mode == "serve":
-            manager = RunManager(run)
+            replay = None
+            if args.replay:
+                replay_args = argparse.Namespace(**{**vars(args), "video": args.replay, "realtime": True,
+                                                    "seconds": None, "output": str(Path(args.output) / "replays")})
+                replay = make_run(replay_args, "video")
+            manager = RunManager(run, replay)
             server = make_server((args.host, args.port), os.environ.get("RACER_WEB_TOKEN", ""), manager)
-            print(f"Web UI: http://{args.host}:{args.port} (token required)")
+            print(f"Web UI: http://{args.host}:{args.port} (token required)", flush=True)
             try:
                 server.serve_forever()
             finally:

@@ -1,6 +1,8 @@
+import math
 from dataclasses import dataclass
 
 from racer.core.models import ControlCommand, LaneEstimate, STOP
+from racer.vision.dark_dashes import FOCAL, HORIZON
 
 
 def clamp(value: float, low: float, high: float) -> float:
@@ -13,23 +15,71 @@ class ControlConfig:
     position_gain: float = 1.6
     heading_gain: float = 1.2
     turn_slowdown: float = 0.75
+    # "image" compares near and far image points. "pursuit" aims at a point on
+    # the floor; its distances are in camera heights.
+    algorithm: str = "image"
+    lookahead: float = 2.2
+    pursuit_gain: float = 1.3
+    line_offset: float = 0.0  # drive this far right of the marking
+    axle_back: float = 0.7  # rear axle behind the camera
 
     def __post_init__(self):
+        if self.algorithm not in ("image", "pursuit"):
+            raise ValueError("Unknown control algorithm")
+        if not (0.5 <= self.lookahead <= 6 and 0 < self.pursuit_gain <= 5
+                and -2 <= self.line_offset <= 2 and 0 <= self.axle_back <= 3):
+            raise ValueError("Invalid pursuit settings")
         if not 0 <= self.max_throttle <= 1 or not 0 <= self.turn_slowdown <= 1:
             raise ValueError("Throttle and slowdown must be between 0 and 1")
         if self.position_gain < 0 or self.heading_gain < 0:
             raise ValueError("Gains must be nonnegative")
 
 
+def floor_path(lane, width, height):
+    """Centerline as (right, forward) floor points, in camera heights."""
+    points = []
+    for x, y in lane.centerline:
+        depth = y - HORIZON * height
+        if depth > 1:
+            points.append(((x - width / 2) / depth, FOCAL * width / depth))
+    return points
+
+
+def shift_path(points, offset):
+    """Move a path sideways, to its right for a positive offset."""
+    if len(points) < 2 or not offset:
+        return points
+    shifted = []
+    for i, (x, z) in enumerate(points):
+        (ax, az), (bx, bz) = points[max(0, i - 1)], points[min(len(points) - 1, i + 1)]
+        length = math.hypot(bx - ax, bz - az) or 1.0
+        shifted.append((x + offset * (bz - az) / length, z - offset * (bx - ax) / length))
+    return shifted
+
+
+def point_at(points, distance):
+    """First place where the path is the given distance from the origin."""
+    previous = points[0]
+    for point in points[1:]:
+        r0, r1 = math.hypot(*previous), math.hypot(*point)
+        if r0 <= distance <= r1:
+            f = (distance - r0) / (r1 - r0) if r1 > r0 else 0.0
+            return tuple(a + f * (b - a) for a, b in zip(previous, point))
+        previous = point
+    return min(points, key=lambda p: abs(math.hypot(*p) - distance))
+
+
 class Controller:
     def __init__(self, config: ControlConfig | None = None):
         self.config = config or ControlConfig()
 
-    def compute(self, lane: LaneEstimate, image_width: int) -> ControlCommand:
+    def compute(self, lane: LaneEstimate, image_width: int, image_height: int | None = None) -> ControlCommand:
         if image_width <= 0:
             raise ValueError("Image width must be positive")
         if not lane.valid or len(lane.centerline) < 2:
             return STOP
+        if self.config.algorithm == "pursuit":
+            return self._pursue(floor_path(lane, image_width, image_height or image_width * 9 / 16))
         near_x = lane.centerline[0][0]
         far_x = lane.centerline[-1][0]
         position = (near_x - image_width / 2) / (image_width / 2)
@@ -38,3 +88,16 @@ class Controller:
         throttle = self.config.max_throttle * (1 - self.config.turn_slowdown * abs(steering))
         return ControlCommand(steering, clamp(throttle, 0.0, 1.0))
 
+    def _pursue(self, points) -> ControlCommand:
+        if len(points) < 2:
+            return STOP
+        config = self.config
+        path = [(x, z + config.axle_back) for x, z in shift_path(points, config.line_offset)]
+        x, z = point_at(path, config.lookahead + config.axle_back)
+        curvature = 2 * x / max(0.5, x * x + z * z)
+        steering = clamp(config.pursuit_gain * curvature, -1.0, 1.0)
+        # Slow for the bend ahead as well as the current turn.
+        (ax, az), (bx, bz) = path[-2], path[-1]
+        ahead = min(1.0, abs(math.atan2(bx - ax, bz - az)) / math.radians(70))
+        throttle = config.max_throttle * (1 - config.turn_slowdown * max(abs(steering), ahead))
+        return ControlCommand(steering, clamp(throttle, 0.0, 1.0))

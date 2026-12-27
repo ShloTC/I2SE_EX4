@@ -74,7 +74,7 @@ def analyze(video, config=None, every=3):
                 break
             frame = Frame(image, index, index / fps)
             lane = detector.detect(frame)
-            command = controller.compute(lane, image.shape[1])
+            command = controller.compute(lane, image.shape[1], image.shape[0])
             row = {"frame": index, "time": round(index / fps, 3), "valid": int(lane.valid),
                    "steering": round(command.steering, 3), "throttle": round(command.throttle, 3),
                    "motion": "", "left_edge": "", "right_edge": ""}
