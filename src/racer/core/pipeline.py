@@ -2,7 +2,8 @@ import threading
 import time
 
 from racer.control.controller import Controller
-from racer.core.models import ControlCommand
+from racer.core.models import ControlCommand, STOP
+from racer.core.recovery import Recovery
 from racer.recording.recorder import AsyncRecorder
 from racer.vision.lane_detector import LaneDetector
 from racer.vision.overlay import draw_overlay
@@ -17,21 +18,25 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
     """
     recorder = None
     started = False
-    start = time.monotonic()
+    start = drive_start = time.monotonic()
     invalid = 0
     held = 0
     consecutive_invalid = 0
     last_valid_command = None
+    recovery = Recovery()
     reason = "end of source"
     try:
+        controller.reset()
         recorder = AsyncRecorder(output, source.fps, live=vehicle is not None)
         while not stop_event.is_set():
-            if seconds is not None and vehicle is not None and time.monotonic() - start >= seconds:
+            if seconds is not None and vehicle is not None and time.monotonic() - drive_start >= seconds:
                 reason = "time limit"
                 break
             frame = source.read()
             if frame is None:
-                if getattr(source, "episode_ended", False):
+                if stop_event.is_set():
+                    reason = "operator stop"
+                elif getattr(source, "episode_ended", False):
                     reason = "simulator episode ended"
                 break
             if seconds is not None and vehicle is None and frame.timestamp >= seconds:
@@ -42,7 +47,8 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                 if delay > 0 and stop_event.wait(delay):
                     break
             lane = detector.detect(frame)
-            command = controller.compute(lane, frame.image.shape[1])
+            command = controller.compute(lane, frame.image.shape[1], frame.image.shape[0],
+                                         timestamp=frame.timestamp)
             if not lane.valid:
                 invalid += 1
                 consecutive_invalid += 1
@@ -50,16 +56,30 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                 consecutive_invalid = 0
             info = dict(getattr(source, "info", {}) or {})
             if vehicle is not None:
-                if not lane.valid:
+                if recovery.active:
+                    command = recovery.step(lane.valid)
+                    if command is None:
+                        command = STOP
+                        reason = "lane lost"
+                        vehicle.stop()
+                    else:
+                        vehicle.apply(command)
+                        consecutive_invalid = 0
+                elif not lane.valid:
                     budget = getattr(vehicle, "lane_hold_frames", 0)
                     if started and last_valid_command is not None and consecutive_invalid <= budget:
-                        # Advance the simulator briefly at reduced throttle using the
-                        # last valid steering command. Never enabled for the car.
+                        # Continue briefly at reduced throttle using the last valid
+                        # steering command. The car does this only if configured.
                         command = ControlCommand(last_valid_command.steering,
                             min(last_valid_command.throttle, 0.10) *
                             (1 - (consecutive_invalid - 1) / (budget + 1)))
                         vehicle.apply(command)
                         held += 1
+                    elif (started and last_valid_command is not None and getattr(vehicle, "can_reverse", False)
+                          and recovery.begin(last_valid_command.steering)):
+                        command = recovery.step(False)
+                        vehicle.apply(command)
+                        consecutive_invalid = 0
                     else:
                         reason = "lane lost"
                         vehicle.stop()
@@ -67,13 +87,16 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                     if not started:
                         vehicle.start()
                         started = True
+                        # Waiting for the camera does not use up the time limit.
+                        drive_start = time.monotonic()
                     vehicle.apply(command)
                     last_valid_command = command
+                    recovery.drove()
             overlay = draw_overlay(frame, lane, command)
             # The command and telemetry belong to the frame before the next step.
             recorder.write(frame, overlay, command, lane, info)
             if on_frame:
-                on_frame(overlay, recorder.count, lane.valid)
+                on_frame(overlay, recorder.count, lane.valid, frame=frame, lane=lane, command=command)
             if reason == "lane lost":
                 break
         else:

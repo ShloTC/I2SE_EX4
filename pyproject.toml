@@ -15,6 +15,9 @@ sim = ["gym-donkeycar @ git+https://github.com/tawnkramer/gym-donkeycar.git@a1f4
 [project.scripts]
 racer = "racer.cli:main"
 
+[tool.setuptools.package-data]
+"racer.web" = ["page.html"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

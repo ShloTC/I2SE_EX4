@@ -1,6 +1,7 @@
 import csv
 import json
 import threading
+import time
 
 import cv2
 import numpy as np
@@ -115,3 +116,17 @@ def test_stop_requested_before_run(tmp_path, codecs_available):
     assert run_session(source, None, tmp_path / "run", event, Detector(), Controller()) == "operator stop"
     assert source.closed
 
+
+
+def test_time_limit_starts_with_the_drive(tmp_path, codecs_available):
+    class SlowStart(Source):
+        def read(self):
+            if self.index == 0:
+                time.sleep(0.3)
+            return super().read()
+
+    vehicle = Vehicle()
+    reason = run_session(SlowStart(), vehicle, tmp_path / "run", threading.Event(), Detector(),
+                         Controller(), seconds=0.2)
+    assert reason == "end of source"
+    assert len(vehicle.commands) == 3

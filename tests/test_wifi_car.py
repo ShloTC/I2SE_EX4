@@ -20,6 +20,13 @@ def test_stop_packet():
     assert packet[10] == config.throttle_stop
 
 
+def test_throttle_start_skips_the_dead_zone():
+    config = CarConfig(throttle_start=134)
+    assert packet_for(STOP, config)[10] == 128
+    assert packet_for(ControlCommand(0, 0.01), config)[10] == 134
+    assert packet_for(ControlCommand(0, 1), config)[10] == 138
+
+
 def test_car_cannot_start_unverified():
     with pytest.raises(PermissionError):
         WifiCar(CarConfig(), armed_by_user=True)
@@ -29,7 +36,7 @@ def test_car_cannot_start_unverified():
 
 @pytest.mark.parametrize("kwargs", [
     {"port": 0}, {"steering_left": -1}, {"throttle_forward": 128},
-    {"frame_timeout": 0}, {"stream": "http://example"},
+    {"frame_timeout": 0}, {"throttle_start": 128}, {"throttle_start": 139}, {"lane_hold_frames": 11}, {"stream": "http://example"},
 ])
 def test_invalid_car_config(kwargs):
     with pytest.raises(ValueError):

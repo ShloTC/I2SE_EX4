@@ -22,6 +22,13 @@ class VisionConfig:
     # Optional per-frame increase above the road's median saturation.
     adaptive_saturation_margin: int | None = None
     algorithm: str = "bands"
+    # dark_dashes only: how much darker than the mat a dash must be (0-255).
+    dark_contrast: int = 35
+    # dark_dashes only: the mat around the dashes must be at least this bright.
+    # Rejects shoes and furniture on a darker floor. 0 turns the check off.
+    min_surface: int = 0
+    # dark_dashes only: longest dash, in camera heights. White mat dashes are 0.53.
+    max_dash: float = 0.90
 
     def __post_init__(self):
         if not 0 <= self.top < self.bottom < 1 or self.bands < 3:
@@ -36,8 +43,14 @@ class VisionConfig:
             type(self.adaptive_saturation_margin) is int and 0 <= self.adaptive_saturation_margin <= 255
         ):
             raise ValueError("Adaptive saturation margin must be an integer from 0 to 255")
-        if self.algorithm not in ("bands", "yellow_divider"):
+        if self.algorithm not in ("bands", "yellow_divider", "dark_dashes"):
             raise ValueError("Unknown lane detection algorithm")
+        if type(self.min_surface) is not int or not 0 <= self.min_surface <= 200:
+            raise ValueError("Minimum surface brightness must be 0 to 200")
+        if not 0.3 <= self.max_dash <= 2.5:
+            raise ValueError("Longest dash must be 0.3 to 2.5 camera heights")
+        if type(self.dark_contrast) is not int or not 1 <= self.dark_contrast <= 254:
+            raise ValueError("Dark contrast must be an integer from 1 to 254")
         for low, high in self.hsv_ranges:
             if len(low) != 3 or len(high) != 3 or any(
                 not 0 <= a <= b <= limit for a, b, limit in zip(low, high, (179, 255, 255))
@@ -54,6 +67,7 @@ class LaneDetector:
 
     def __init__(self, config: VisionConfig | None = None):
         self.config = config or VisionConfig()
+        self._last = None  # frame index and floor path of the last valid lane
 
     def _target_offset(self, y: float) -> float:
         fraction = (y - self.config.top) / (self.config.bottom - self.config.top)
@@ -69,6 +83,15 @@ class LaneDetector:
         if self.config.algorithm == "yellow_divider":
             from racer.vision.yellow_divider import detect_yellow_divider
             return detect_yellow_divider(image, self.config)
+        if self.config.algorithm == "dark_dashes":
+            from racer.vision.dark_dashes import detect_dark_dashes, to_floor
+            previous = None
+            if self._last is not None and 0 < frame.index - self._last[0] <= 15:
+                previous = self._last[1]
+            lane = detect_dark_dashes(image, self.config, previous)
+            if lane.valid:
+                self._last = frame.index, to_floor(lane.centerline, image.shape[1], image.shape[0])
+            return lane
         height, width = image.shape[:2]
         # Work at a fixed width so thresholds behave similarly at different resolutions.
         small = cv2.resize(image, (640, max(20, round(height * 640 / width))))

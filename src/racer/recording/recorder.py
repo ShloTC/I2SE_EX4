@@ -2,11 +2,15 @@ import csv
 import json
 import queue
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
 
 from racer.core.models import ControlCommand, Frame, LaneEstimate
+
+
+OVERLAY_WIDTH = 640
 
 
 class Recorder:
@@ -19,6 +23,9 @@ class Recorder:
         self._raw = None
         self._overlay = None
         self._size = None
+        # The two videos are encoded side by side. One after the other takes
+        # nearly a whole frame period and could fill the queue during a run.
+        self._pool = ThreadPoolExecutor(1)
         self._csv_file = (self.path / "commands.csv").open("w", newline="", encoding="utf-8")
         self._csv = csv.writer(self._csv_file)
         self._csv.writerow(["time", "frame", "wheel", "speed"])
@@ -41,11 +48,18 @@ class Recorder:
         if self._size is None:
             self._size = size
             self._raw = self._writer("original.mp4", size)
-            self._overlay = self._writer("overlay.mp4", size)
+            # A smaller overlay takes a quarter of the work. Recording two full
+            # videos slowed a run on the laptop and made the car swerve.
+            scale = min(1.0, OVERLAY_WIDTH / size[0])
+            self._overlay_size = (round(size[0] * scale / 2) * 2, round(size[1] * scale / 2) * 2)
+            self._overlay = self._writer("overlay.mp4", self._overlay_size)
         if size != self._size:
             raise ValueError("Video dimensions changed during recording")
+        if self._overlay_size != size:
+            overlay = cv2.resize(overlay, self._overlay_size, interpolation=cv2.INTER_AREA)
+        pending = self._pool.submit(self._overlay.write, overlay)
         self._raw.write(frame.image)
-        self._overlay.write(overlay)
+        pending.result()
         self._csv.writerow([f"{frame.timestamp:.6f}", frame.index,
                             f"{50 + 50 * command.steering:.2f}", f"{100 * command.throttle:.2f}"])
         if info:
@@ -57,6 +71,7 @@ class Recorder:
         (self.path / "summary.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def close(self):
+        self._pool.shutdown()
         if self._raw is not None:
             self._raw.release()
         if self._overlay is not None:
@@ -70,7 +85,7 @@ class AsyncRecorder:
 
     def __init__(self, output, fps, live=False):
         self._recorder = Recorder(output, fps)
-        self._queue = queue.Queue(maxsize=32)
+        self._queue = queue.Queue(maxsize=64)
         self._error = None
         self._live = live
         self.count = 0

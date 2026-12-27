@@ -1,4 +1,5 @@
 import argparse
+import csv
 import os
 import threading
 import uuid
@@ -8,6 +9,7 @@ from pathlib import Path
 import cv2
 
 from racer.adapters.donkey_sim import DonkeySimulator
+from racer.adapters.recorded_run import RecordedRun
 from racer.adapters.video_file import VideoFileSource
 from racer.adapters.wifi_car import CarConfig, WifiCar
 from racer.config import load_components
@@ -17,6 +19,16 @@ from racer.web.server import RunManager, make_server
 
 def output_path(base):
     return Path(base) / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6])
+
+
+def recorded_seconds(path):
+    """Length of a recorded run from the log beside it, or None without one."""
+    try:
+        with (Path(path).resolve().parent / "commands.csv").open(newline="", encoding="utf-8") as handle:
+            times = [float(row["time"]) for row in csv.DictReader(handle)]
+        return round(times[-1] - times[0], 1) or None
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
 
 
 def make_run(args, mode):
@@ -31,11 +43,11 @@ def make_run(args, mode):
             return "operator stop"
         vehicle = None
         if mode == "video":
-            source = VideoFileSource(args.video)
+            source = (RecordedRun if getattr(args, "recorded_run", False) else VideoFileSource)(args.video)
         elif mode == "sim":
             source = vehicle = DonkeySimulator(args.exe, args.env)
         else:
-            source = vehicle = WifiCar(CarConfig.load(args.car_config), armed_by_user=args.arm)
+            source = vehicle = WifiCar(CarConfig.load(args.car_config), armed_by_user=args.arm, cancel=event)
         return run_session(source, vehicle, output_path(args.output), event, detector, controller,
                            seconds=args.seconds, realtime=args.realtime, on_frame=on_frame)
     return run
@@ -54,6 +66,7 @@ def main(argv=None):
     parser.add_argument("--seconds", type=float, default=None)
     parser.add_argument("--realtime", action="store_true", help="Pace video playback to source timestamps")
     parser.add_argument("--serve-mode", choices=["video", "sim", "car"], default="video")
+    parser.add_argument("--replay", help="Recorded video the web page can replay")
     parser.add_argument("--host", default="127.0.0.1", help="Web bind address")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args(argv)
@@ -67,9 +80,16 @@ def main(argv=None):
     try:
         run = make_run(args, mode)
         if args.mode == "serve":
-            manager = RunManager(run)
+            replay = None
+            if args.replay:
+                replay_args = argparse.Namespace(**{**vars(args), "video": args.replay, "recorded_run": True, "realtime": True,
+                                                    "seconds": None, "output": str(Path(args.output) / "replays")})
+                replay = make_run(replay_args, "video")
+            manager = RunManager(run, replay, limit=args.seconds,
+                                 replay_limit=recorded_seconds(args.replay) if args.replay else None,
+                                 car_host=CarConfig.load(args.car_config).host if mode == "car" else None)
             server = make_server((args.host, args.port), os.environ.get("RACER_WEB_TOKEN", ""), manager)
-            print(f"Web UI: http://{args.host}:{args.port} (token required)")
+            print(f"Web UI: http://{args.host}:{args.port} (token required)", flush=True)
             try:
                 server.serve_forever()
             finally:
