@@ -10,5 +10,5 @@
   "throttle_forward": 138,
   "command_timeout": 0.35,
   "frame_timeout": 0.5,
-  "safety_confirmed": false
+  "safety_confirmed": true
 }
