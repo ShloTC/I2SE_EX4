@@ -10,6 +10,8 @@
 #                                      settings of the fastest lap (16.9 s)
 #   RACE_CONFIG=config/white_mat.steady.json scripts/present.sh
 #                                      the same speed, with more room in right bends
+#   RACE_CONFIG=config/white_mat.v2.json scripts/present.sh
+#                                      the final run's settings, with more room in left bends
 #   RACE_CONFIG=config/hill.json CAR_SETTINGS=config/car.hill.json scripts/present.sh
 #                                      backs up when a corner is too tight
 cd "$(dirname "$0")/.." || exit 1

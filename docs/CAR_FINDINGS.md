@@ -41,6 +41,13 @@ Run `20261227-181955-134640` is the final run. It drove the full 60 seconds with
 17.1, 18.2 and 19.0 seconds. It stayed a little close to the edge.
 `docs/media/final_run.mp4` shows it replayed on the race page.
 
+## Version 2
+
+`config/white_mat.v2.json` is the final run's settings plus `left_bend_offset`
+0.3, which gives left bends the same extra room as right ones. The car sat left
+of the dashes for most of the lap. In a simple model this roughly halved the
+cutting. Not yet tried on the car.
+
 ## Hill map
 
 Seven short runs on a sloped mat with blue lines, the longest 18 seconds. The
