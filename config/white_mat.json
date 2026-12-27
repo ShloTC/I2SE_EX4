@@ -17,7 +17,6 @@
     "speed_straight": 4.2,
     "speed_bend": 3.8,
     "speed_trim_up": 0.35,
-    "right_bend_offset": 0.3,
-    "left_bend_offset": 0.3
+    "right_bend_offset": 0.3
   }
 }

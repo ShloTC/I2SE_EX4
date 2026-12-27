@@ -34,10 +34,12 @@ Changes since then, not yet tried on the car:
 - Speed targets raised to 4.2 on straights and 3.8 in bends.
 - `scripts/present.sh` warns when the laptop battery is low.
 
-Runs `20261227-181119-1c8fc0` and `20261227-181955-134640` each drove the full 60
-seconds without losing the lane, but stayed close to the edge. The car sat left of
-the dashes for most of the lap, inside the left bends. `left_bend_offset` 0.3 now
-gives left bends the same room as right ones. Not yet tried on the car.
+## Final run
+
+Run `20261227-181955-134640` is the final run. It drove the full 60 seconds with
+`config/white_mat.json` without losing the lane, and the page counted three laps:
+17.1, 18.2 and 19.0 seconds. It stayed a little close to the edge.
+`docs/media/final_run.mp4` shows it replayed on the race page.
 
 ## Hill map
 
