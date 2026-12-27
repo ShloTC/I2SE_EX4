@@ -36,7 +36,7 @@ def test_car_cannot_start_unverified():
 
 @pytest.mark.parametrize("kwargs", [
     {"port": 0}, {"steering_left": -1}, {"throttle_forward": 128},
-    {"frame_timeout": 0}, {"throttle_start": 128}, {"throttle_start": 139}, {"stream": "http://example"},
+    {"frame_timeout": 0}, {"throttle_start": 128}, {"throttle_start": 139}, {"lane_hold_frames": 11}, {"stream": "http://example"},
 ])
 def test_invalid_car_config(kwargs):
     with pytest.raises(ValueError):

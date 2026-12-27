@@ -5,5 +5,8 @@
     "bottom": 0.97,
     "dark_contrast": 35
   },
-  "control": {}
+  "control": {
+    "position_gain": 1.3,
+    "heading_gain": 1.0
+  }
 }

@@ -45,10 +45,13 @@ def find_dashes(image, config):
         floor = np.column_stack(((outline[:, 0] - w / 2) / depth, FOCAL * w / depth))
         _, sides, _ = cv2.minAreaRect(floor.astype(np.float32))
         short, long = sorted(sides)
-        # One pixel covers more floor far away, so allow for blur there.
+        # One pixel covers more floor far away, and the wide lens stretches
+        # dashes near the sides, so allow for both.
         across = 1 / depth.mean()
         along = FOCAL * w / depth.mean() ** 2
-        if not (0.05 <= short <= 0.40 + along and 0.15 <= long <= 0.90 + 2 * along + across):
+        side = abs(outline[:, 0].mean() - w / 2) / (w / 2)
+        if not (0.05 <= short <= 0.40 + (1 + side) * along
+                and 0.15 <= long <= 0.90 + (2 + 4 * side) * along + across):
             continue
         if area < 0.4 * cv2.contourArea(cv2.convexHull(contour)):
             continue

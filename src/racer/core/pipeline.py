@@ -53,8 +53,8 @@ def run_session(source, vehicle, output, stop_event: threading.Event,
                 if not lane.valid:
                     budget = getattr(vehicle, "lane_hold_frames", 0)
                     if started and last_valid_command is not None and consecutive_invalid <= budget:
-                        # Advance the simulator briefly at reduced throttle using the
-                        # last valid steering command. Never enabled for the car.
+                        # Continue briefly at reduced throttle using the last valid
+                        # steering command. The car does this only if configured.
                         command = ControlCommand(last_valid_command.steering,
                             min(last_valid_command.throttle, 0.10) *
                             (1 - (consecutive_invalid - 1) / (budget + 1)))

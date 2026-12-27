@@ -31,6 +31,8 @@ class CarConfig:
     throttle_start: int | None = None
     command_timeout: float = 0.35
     frame_timeout: float = 0.5
+    # Frames without a lane to drive through before stopping. 0 stops at once.
+    lane_hold_frames: int = 0
     safety_confirmed: bool = False
 
     def __post_init__(self):
@@ -38,6 +40,8 @@ class CarConfig:
                       self.throttle_stop, self.throttle_forward):
             if type(value) is not int or not 0 <= value <= 255:
                 raise ValueError("Car control values must be bytes")
+        if type(self.lane_hold_frames) is not int or not 0 <= self.lane_hold_frames <= 10:
+            raise ValueError("Lane hold must be 0 to 10 frames")
         if self.throttle_start is not None:
             low, high = sorted((self.throttle_stop, self.throttle_forward))
             if (type(self.throttle_start) is not int or not low <= self.throttle_start <= high
@@ -79,6 +83,7 @@ class WifiCar:
         if config.safety_confirmed is not True or not armed_by_user:
             raise PermissionError("Physical car requires --arm and verified safety settings")
         self.config = config
+        self.lane_hold_frames = config.lane_hold_frames
         self.fps = 20.0
         self._condition = threading.Condition()
         self._stop_event = threading.Event()
