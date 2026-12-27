@@ -76,3 +76,16 @@ def test_blank_and_dark_frames_are_invalid():
 def test_invalid_contrast():
     with pytest.raises(ValueError):
         VisionConfig(dark_contrast=0)
+
+
+def test_keeps_to_the_dashes_when_an_edge_breaks_up():
+    good = mat(lambda z: 0.5)
+    broken = mat(lambda z: 0.5, edges=False)
+    for z in np.arange(1.3, 6.5, 0.83):  # left edge in dash-like pieces, nearer the middle
+        corners = [floor(-0.45 + s * DASH_WIDTH / 2, q) for q, s in ((z, -1), (z, 1), (z + 0.5, 1), (z + 0.5, -1))]
+        cv2.fillPoly(broken, [np.array(corners, np.int32)], (15, 15, 15))
+    config = VisionConfig(algorithm="dark_dashes")
+    assert LaneDetector(config).detect(Frame(broken, 1, 0)).centerline[0][0] < W / 2  # fooled without memory
+    detector = LaneDetector(config)
+    detector.detect(Frame(good, 0, 0))
+    assert detector.detect(Frame(broken, 1, 0)).centerline[0][0] > W / 2

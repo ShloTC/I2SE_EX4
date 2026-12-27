@@ -20,6 +20,12 @@ MAX_FIRST_TURN = np.radians(100)  # the car may be pointing across the line
 MIN_DASHES = 3
 
 
+def to_floor(points, width, height):
+    """Image points as (right, forward) floor points, in camera heights."""
+    return [((x - width / 2) / (y - HORIZON * height), FOCAL * width / (y - HORIZON * height))
+            for x, y in points if y - HORIZON * height > 1]
+
+
 def find_dashes(image, config):
     """Return dash centres as (x, y) in a 640-pixel-wide image, and its size."""
     height, width = image.shape[:2]
@@ -59,8 +65,20 @@ def find_dashes(image, config):
     return dashes, (w, h)
 
 
-def link_dashes(dashes, size):
-    """Return the best near-to-far chain of dash indices."""
+def distance_to_path(points, path):
+    """Distance from each floor point to a line of floor points."""
+    start, step = path[:-1], np.diff(path, axis=0)
+    along = np.einsum("ijk,jk->ij", points[:, None] - start, step) / np.maximum((step ** 2).sum(1), 1e-9)
+    nearest = start + np.clip(along, 0, 1)[..., None] * step
+    return np.linalg.norm(points[:, None] - nearest, axis=2).min(1)
+
+
+def link_dashes(dashes, size, previous=None):
+    """Return the best near-to-far chain of dash indices.
+
+    previous is the last frame's path on the floor. Staying close to it stops
+    an edge line broken up by glare from being taken for the dashes.
+    """
     if not dashes:
         return []
     w, h = size
@@ -68,11 +86,14 @@ def link_dashes(dashes, size):
     depth = points[:, 1] - HORIZON * h
     ground = np.column_stack(((points[:, 0] - w / 2) / depth, FOCAL * w / depth))
     order = np.argsort(ground[:, 1])
+    jump = np.zeros(len(ground))
+    if previous is not None and len(previous) >= 2:
+        jump = 0.9 * np.clip(distance_to_path(ground, np.asarray(previous)) - 0.6, 0, 1.5)
     # State is the last link, so each new link can be checked for a sharp turn.
     best = {}
     for k in order:
         # Prefer chains that start close to the car.
-        best[(None, k)] = (1 - 0.3 * abs(ground[k, 0]) - 0.3 * (ground[k, 1] - ground[order[0], 1]), None)
+        best[(None, k)] = (1 - 0.3 * abs(ground[k, 0]) - 0.3 * (ground[k, 1] - ground[order[0], 1]) - jump[k], None)
     for position, k in enumerate(order):
         for j in order[:position]:
             step = ground[k] - ground[j]
@@ -83,13 +104,13 @@ def link_dashes(dashes, size):
             for (i, end), (score, _) in list(best.items()):
                 if end != j:
                     continue
-                previous = 0.0
+                last_heading = 0.0
                 if i is not None:
-                    previous = np.arctan2(*(ground[j] - ground[i]))
-                turn = abs(heading - previous)
+                    last_heading = np.arctan2(*(ground[j] - ground[i]))
+                turn = abs(heading - last_heading)
                 if turn > (MAX_FIRST_TURN if i is None else MAX_TURN):
                     continue
-                total = score + 1 - 0.5 * turn - 0.2 * distance
+                total = score + 1 - 0.5 * turn - 0.2 * distance - jump[k]
                 if (j, k) not in best or total > best[(j, k)][0]:
                     best[(j, k)] = (total, (i, j))
     state = max(best, key=lambda key: best[key][0])
@@ -100,9 +121,11 @@ def link_dashes(dashes, size):
     return chain[::-1]
 
 
-def detect_dark_dashes(image, config):
+def detect_dark_dashes(image, config, previous=None):
     dashes, (w, h) = find_dashes(image, config)
-    chain = link_dashes(dashes, (w, h))
+    chain = link_dashes(dashes, (w, h), previous)
+    if previous is not None and len(chain) < MIN_DASHES:
+        chain = link_dashes(dashes, (w, h))  # nothing near the old path
     if len(chain) < 2:
         return LaneEstimate([], 0.0, False)
     points = [dashes[i] for i in chain]

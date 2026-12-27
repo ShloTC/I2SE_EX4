@@ -2,7 +2,7 @@ import math
 from dataclasses import dataclass
 
 from racer.core.models import ControlCommand, LaneEstimate, STOP
-from racer.vision.dark_dashes import FOCAL, HORIZON
+from racer.vision.dark_dashes import to_floor
 
 
 def clamp(value: float, low: float, high: float) -> float:
@@ -37,12 +37,7 @@ class ControlConfig:
 
 def floor_path(lane, width, height):
     """Centerline as (right, forward) floor points, in camera heights."""
-    points = []
-    for x, y in lane.centerline:
-        depth = y - HORIZON * height
-        if depth > 1:
-            points.append(((x - width / 2) / depth, FOCAL * width / depth))
-    return points
+    return to_floor(lane.centerline, width, height)
 
 
 def shift_path(points, offset):

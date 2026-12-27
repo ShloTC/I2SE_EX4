@@ -9,7 +9,11 @@ First complete autonomous lap: about 22 seconds, estimated from the video
 (run `20261227-170535-caf74b`, commit `87b7b08`). One lap only, so
 repeatability is not yet known. The car left the lane in the tight corners. It
 turned in too early and steering takes about 0.26 seconds to act. The `pursuit`
-controller was added to fix this and has only been tested in a simple model.
+controller was added to fix this. Its first settings got lost at the first bend
+because they were tuned for a car half as fast. The current ones were tuned on
+a map of the track rebuilt from the good lap, where the car does up to about 4.5
+camera heights per second and cannot turn tighter than a radius of about 2.5-3.
+`config/white_mat.first_lap.json` keeps the steering that finished the lap.
 
 ## Car
 

@@ -7,10 +7,10 @@
   },
   "control": {
     "algorithm": "pursuit",
-    "lookahead": 2.8,
-    "pursuit_gain": 1.9,
-    "line_offset": -0.1,
-    "max_throttle": 0.4,
-    "turn_slowdown": 0.9
+    "lookahead": 3.6,
+    "pursuit_gain": 3.5,
+    "line_offset": -0.3,
+    "max_throttle": 0.25,
+    "turn_slowdown": 0.6
   }
 }

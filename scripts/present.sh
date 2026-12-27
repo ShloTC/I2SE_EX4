@@ -2,6 +2,8 @@
 # Open the race page. Joins the car's Wi-Fi when the car is on.
 #   scripts/present.sh                 drive the car
 #   scripts/present.sh --replay-only   no car needed
+#   RACE_CONFIG=config/white_mat.first_lap.json scripts/present.sh
+#                                      steering that finished the first lap
 cd "$(dirname "$0")/.." || exit 1
 SSID=${CAR_SSID:-WL_FPV_CAR_99122235}
 CONNECTION=${CAR_CONNECTION:-rc-car}
@@ -11,7 +13,7 @@ export RACER_WEB_TOKEN=${RACER_WEB_TOKEN:-$(python3 -c 'import secrets; print(se
 
 # Replays runs/drives/best if you have linked one, otherwise the latest run.
 replay=${REPLAY:-$(ls -d runs/drives/best/original.mp4 runs/drives/2*/original.mp4 2>/dev/null | { read -r first; last=$first; while read -r x; do last=$x; done; [[ $first == *best* ]] && echo "$first" || echo "$last"; })}
-args=(serve --serve-mode car --arm --config config/white_mat.json --car-config config/car.white_mat.json
+args=(serve --serve-mode car --arm --config "${RACE_CONFIG:-config/white_mat.json}" --car-config config/car.white_mat.json
       --seconds "$RUN_SECONDS" --output runs/drives --port "$PORT")
 [[ -f $replay ]] && args+=(--replay "$replay")
 

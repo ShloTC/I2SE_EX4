@@ -58,6 +58,7 @@ class LaneDetector:
 
     def __init__(self, config: VisionConfig | None = None):
         self.config = config or VisionConfig()
+        self._last = None  # frame index and floor path of the last valid lane
 
     def _target_offset(self, y: float) -> float:
         fraction = (y - self.config.top) / (self.config.bottom - self.config.top)
@@ -74,8 +75,14 @@ class LaneDetector:
             from racer.vision.yellow_divider import detect_yellow_divider
             return detect_yellow_divider(image, self.config)
         if self.config.algorithm == "dark_dashes":
-            from racer.vision.dark_dashes import detect_dark_dashes
-            return detect_dark_dashes(image, self.config)
+            from racer.vision.dark_dashes import detect_dark_dashes, to_floor
+            previous = None
+            if self._last is not None and 0 < frame.index - self._last[0] <= 15:
+                previous = self._last[1]
+            lane = detect_dark_dashes(image, self.config, previous)
+            if lane.valid:
+                self._last = frame.index, to_floor(lane.centerline, image.shape[1], image.shape[0])
+            return lane
         height, width = image.shape[:2]
         # Work at a fixed width so thresholds behave similarly at different resolutions.
         small = cv2.resize(image, (640, max(20, round(height * 640 / width))))
