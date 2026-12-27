@@ -11,10 +11,12 @@ from racer.core.models import LaneEstimate
 
 # Measured on the course car's 1280x720 camera with the car on the white mat.
 HORIZON = 0.495        # fraction of image height
-DASH_WIDTH = 0.167     # camera heights
-FOCAL = 0.35           # rough focal length, fraction of image width
+DASH_WIDTH = 0.167     # camera heights, used to draw test images
+# Chosen so dashes seen end-on and sideways come out equally long (0.53).
+FOCAL = 0.377          # fraction of image width
 MAX_LINK = 2.0         # camera heights; the dashes are about 0.8 apart
 MAX_TURN = np.radians(55)
+MAX_FIRST_TURN = np.radians(100)  # the car may be pointing across the line
 MIN_DASHES = 3
 
 
@@ -32,15 +34,25 @@ def find_dashes(image, config):
     mask = (cv2.subtract(surface, region) > config.dark_contrast).astype(np.uint8)
     mask[:top - y0] = 0
     mask[bottom - y0:] = 0
-    _, _, stats, centres = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     dashes = []
-    for (_, _, dash_w, dash_h, area), (x, y) in zip(stats[1:], centres[1:]):
-        y += y0
-        expected = DASH_WIDTH * (y - HORIZON * h)
-        if expected <= 0 or area < 10 or area / (dash_w * dash_h) < 0.45:
+    for contour in contours:
+        area = cv2.contourArea(contour)
+        if len(contour) < 6 or area < 6:
             continue
-        if 0.5 * expected <= dash_w <= 2.5 * expected and dash_h <= 3 * expected:
-            dashes.append((float(x), float(y)))
+        outline = contour[:, 0, :].astype(np.float32) + (0, y0)
+        depth = outline[:, 1] - HORIZON * h
+        floor = np.column_stack(((outline[:, 0] - w / 2) / depth, FOCAL * w / depth))
+        _, sides, _ = cv2.minAreaRect(floor.astype(np.float32))
+        short, long = sorted(sides)
+        # One pixel covers more floor far away, so allow for blur there.
+        across = 1 / depth.mean()
+        along = FOCAL * w / depth.mean() ** 2
+        if not (0.05 <= short <= 0.40 + along and 0.15 <= long <= 0.90 + 2 * along + across):
+            continue
+        if area < 0.4 * cv2.contourArea(cv2.convexHull(contour)):
+            continue
+        dashes.append((float(outline[:, 0].mean()), float(outline[:, 1].mean())))
     return dashes, (w, h)
 
 
@@ -72,7 +84,7 @@ def link_dashes(dashes, size):
                 if i is not None:
                     previous = np.arctan2(*(ground[j] - ground[i]))
                 turn = abs(heading - previous)
-                if turn > MAX_TURN:
+                if turn > (MAX_FIRST_TURN if i is None else MAX_TURN):
                     continue
                 total = score + 1 - 0.5 * turn - 0.2 * distance
                 if (j, k) not in best or total > best[(j, k)][0]:
@@ -95,7 +107,8 @@ def detect_dark_dashes(image, config):
     # link to the bottom row. This keeps the near point steady between dashes.
     (x0, y0), (x1, y1) = points[:2]
     bottom = config.bottom * h
-    if bottom - y0 > 1 and y0 - y1 > 1:
+    # Skip this on tight curves, where the extension would shoot off sideways.
+    if bottom - y0 > 1 and abs(x0 - x1) < 2 * (y0 - y1):
         points.insert(0, (x0 + (x0 - x1) * (bottom - y0) / (y0 - y1), bottom))
     result = []
     for x, y in points:

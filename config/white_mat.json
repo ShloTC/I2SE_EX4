@@ -2,7 +2,7 @@
   "vision": {
     "algorithm": "dark_dashes",
     "top": 0.61,
-    "bottom": 0.90,
+    "bottom": 0.97,
     "dark_contrast": 35
   },
   "control": {}

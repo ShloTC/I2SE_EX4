@@ -52,6 +52,18 @@ def test_follows_a_curve(direction):
     assert direction * (lane.centerline[-1][0] - W / 2) > 10
 
 
+@pytest.mark.parametrize("direction", [-1, 1])
+def test_follows_dashes_that_cross_in_front_of_the_car(direction):
+    image = np.full((H, W, 3), 140, np.uint8)
+    for start in np.arange(-0.4, 4, 0.89):
+        corners = [floor(direction * x, 2.2 + 0.15 * x + s * DASH_WIDTH / 2) for x, s in
+                   ((start, -1), (start + 0.53, -1), (start + 0.53, 1), (start, 1))]
+        cv2.fillPoly(image, [np.array(corners, np.int32)], (15, 15, 15))
+    lane = detect(image)
+    assert lane.valid
+    assert direction * (lane.centerline[-1][0] - lane.centerline[0][0]) > 200
+
+
 def test_solid_edges_alone_are_not_a_lane():
     assert not detect(mat(dashes=False)).valid
 
