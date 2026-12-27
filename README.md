@@ -4,7 +4,7 @@ An autonomous RC racing project for Assignment 4. The system reads the front cam
 
 ## Results
 
-The final white-mat run lasted 60 seconds. The race page counted three laps of 17.1, 18.2 and 19.0 seconds. The team reported that the car stayed close to the edge. See [car findings](docs/CAR_FINDINGS.md) for earlier runs, limitations and the distinction between lane detection and staying inside the physical lane.
+The final white-mat run lasted 60 seconds. The race page counted three laps of 17.1, 18.2 and 19.0 seconds. the car stayed close to the edge. See [car findings](docs/CAR_FINDINGS.md) for earlier runs, limitations and the distinction between lane detection and staying inside the physical lane.
 
 - [Final run replay](docs/media/final_run.mp4)
 - [Final run filmed on a phone](docs/media/final_run_phone.mp4)
