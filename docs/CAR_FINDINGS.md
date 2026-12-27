@@ -40,6 +40,7 @@ Run `20261227-181955-134640` is the final run. It drove the full 60 seconds with
 `config/white_mat.json` without losing the lane, and the page counted three laps:
 17.1, 18.2 and 19.0 seconds. It stayed a little close to the edge.
 `docs/media/final_run.mp4` shows it replayed on the race page.
+`docs/media/final_run_phone.mp4` shows it from above, filmed on a phone.
 
 ## Version 2
 
