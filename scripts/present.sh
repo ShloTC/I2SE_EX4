@@ -8,6 +8,8 @@
 #                                      settings that drove a full 60 s
 #   RACE_CONFIG=config/white_mat.16s_lap.json scripts/present.sh
 #                                      settings of the fastest lap (16.9 s)
+#   RACE_CONFIG=config/white_mat.steady.json scripts/present.sh
+#                                      the same speed, with more room in right bends
 cd "$(dirname "$0")/.." || exit 1
 SSID=${CAR_SSID:-WL_FPV_CAR_99122235}
 CONNECTION=${CAR_CONNECTION:-rc-car}
